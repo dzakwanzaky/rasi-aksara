@@ -607,3 +607,7 @@ button.sm-t { cursor: pointer; }
   .mj-tform { grid-template-columns: 1.4fr 1.4fr repeat(5, minmax(0, .7fr)) auto; }
   .mj-tform .mj-name, .mj-tform .mj-shape, .mj-tform .mj-act { grid-column: auto; }
 }
+.ck-camera video.mirror { transform: scaleX(-1); }
+.ab-selfie { display: grid; gap: 2px; text-decoration: none; }
+.ab-selfie img { width: 84px; height: 112px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--line); }
+.ab-selfie small { font-size: .72rem; color: var(--muted); }
