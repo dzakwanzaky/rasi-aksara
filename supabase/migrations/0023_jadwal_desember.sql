@@ -1,0 +1,50 @@
+-- Jadwal shift Desember 2026, final version shared with staff (Zaky, 30 Nov 2026). Run after 0019_nama_staff.sql.
+-- Replaces the first draft that was in this file. The normal way in is uploading Jadwal-Shift-Desember-2026.xlsx
+-- on Jadwal > Atur jadwal; this file is the same data for a fresh database. Rows already there are kept.
+insert into shift_schedule (work_date, name, username, shift, updated_by_name)
+select v.d::date, v.n, p.username, v.s, 'jadwal Desember' from (values
+  ('2026-12-01','BRIAN','malam'), ('2026-12-02','BRIAN','pagi'), ('2026-12-03','BRIAN','libur'), ('2026-12-04','BRIAN','malam'), ('2026-12-05','BRIAN','pagi'), ('2026-12-06','BRIAN','malam'),
+  ('2026-12-07','BRIAN','malam'), ('2026-12-08','BRIAN','malam'), ('2026-12-09','BRIAN','pagi'), ('2026-12-10','BRIAN','libur'), ('2026-12-11','BRIAN','malam'), ('2026-12-12','BRIAN','pagi'),
+  ('2026-12-13','BRIAN','malam'), ('2026-12-14','BRIAN','malam'), ('2026-12-15','BRIAN','malam'), ('2026-12-16','BRIAN','pagi'), ('2026-12-17','BRIAN','libur'), ('2026-12-18','BRIAN','malam'),
+  ('2026-12-19','BRIAN','pagi'), ('2026-12-20','BRIAN','malam'), ('2026-12-21','BRIAN','malam'), ('2026-12-22','BRIAN','malam'), ('2026-12-23','BRIAN','pagi'), ('2026-12-24','BRIAN','libur'),
+  ('2026-12-25','BRIAN','malam'), ('2026-12-26','BRIAN','pagi'), ('2026-12-27','BRIAN','malam'), ('2026-12-28','BRIAN','malam'), ('2026-12-29','BRIAN','malam'), ('2026-12-30','BRIAN','pagi'),
+  ('2026-12-31','BRIAN','libur'),
+  ('2026-12-01','CANDRA','pagi'), ('2026-12-02','CANDRA','libur'), ('2026-12-03','CANDRA','malam'), ('2026-12-04','CANDRA','malam'), ('2026-12-05','CANDRA','pagi'), ('2026-12-06','CANDRA','malam'),
+  ('2026-12-07','CANDRA','malam'), ('2026-12-08','CANDRA','pagi'), ('2026-12-09','CANDRA','libur'), ('2026-12-10','CANDRA','malam'), ('2026-12-11','CANDRA','malam'), ('2026-12-12','CANDRA','pagi'),
+  ('2026-12-13','CANDRA','malam'), ('2026-12-14','CANDRA','malam'), ('2026-12-15','CANDRA','pagi'), ('2026-12-16','CANDRA','libur'), ('2026-12-17','CANDRA','malam'), ('2026-12-18','CANDRA','malam'),
+  ('2026-12-19','CANDRA','pagi'), ('2026-12-20','CANDRA','malam'), ('2026-12-21','CANDRA','malam'), ('2026-12-22','CANDRA','pagi'), ('2026-12-23','CANDRA','libur'), ('2026-12-24','CANDRA','malam'),
+  ('2026-12-25','CANDRA','malam'), ('2026-12-26','CANDRA','pagi'), ('2026-12-27','CANDRA','malam'), ('2026-12-28','CANDRA','malam'), ('2026-12-29','CANDRA','pagi'), ('2026-12-30','CANDRA','libur'),
+  ('2026-12-31','CANDRA','malam'),
+  ('2026-12-01','DINNO','malam'), ('2026-12-02','DINNO','malam'), ('2026-12-03','DINNO','pagi'), ('2026-12-04','DINNO','pagi'), ('2026-12-05','DINNO','malam'), ('2026-12-06','DINNO','pagi'),
+  ('2026-12-07','DINNO','libur'), ('2026-12-08','DINNO','malam'), ('2026-12-09','DINNO','malam'), ('2026-12-10','DINNO','pagi'), ('2026-12-11','DINNO','pagi'), ('2026-12-12','DINNO','malam'),
+  ('2026-12-13','DINNO','pagi'), ('2026-12-14','DINNO','libur'), ('2026-12-15','DINNO','malam'), ('2026-12-16','DINNO','malam'), ('2026-12-17','DINNO','pagi'), ('2026-12-18','DINNO','pagi'),
+  ('2026-12-19','DINNO','malam'), ('2026-12-20','DINNO','pagi'), ('2026-12-21','DINNO','libur'), ('2026-12-22','DINNO','malam'), ('2026-12-23','DINNO','malam'), ('2026-12-24','DINNO','pagi'),
+  ('2026-12-25','DINNO','pagi'), ('2026-12-26','DINNO','malam'), ('2026-12-27','DINNO','pagi'), ('2026-12-28','DINNO','libur'), ('2026-12-29','DINNO','malam'), ('2026-12-30','DINNO','malam'),
+  ('2026-12-31','DINNO','pagi'),
+  ('2026-12-01','KEVIN','libur'), ('2026-12-02','KEVIN','malam'), ('2026-12-03','KEVIN','malam'), ('2026-12-04','KEVIN','pagi'), ('2026-12-05','KEVIN','malam'), ('2026-12-06','KEVIN','pagi'),
+  ('2026-12-07','KEVIN','pagi'), ('2026-12-08','KEVIN','libur'), ('2026-12-09','KEVIN','malam'), ('2026-12-10','KEVIN','malam'), ('2026-12-11','KEVIN','pagi'), ('2026-12-12','KEVIN','malam'),
+  ('2026-12-13','KEVIN','pagi'), ('2026-12-14','KEVIN','pagi'), ('2026-12-15','KEVIN','libur'), ('2026-12-16','KEVIN','malam'), ('2026-12-17','KEVIN','malam'), ('2026-12-18','KEVIN','pagi'),
+  ('2026-12-19','KEVIN','malam'), ('2026-12-20','KEVIN','pagi'), ('2026-12-21','KEVIN','pagi'), ('2026-12-22','KEVIN','libur'), ('2026-12-23','KEVIN','malam'), ('2026-12-24','KEVIN','malam'),
+  ('2026-12-25','KEVIN','pagi'), ('2026-12-26','KEVIN','malam'), ('2026-12-27','KEVIN','pagi'), ('2026-12-28','KEVIN','pagi'), ('2026-12-29','KEVIN','libur'), ('2026-12-30','KEVIN','malam'),
+  ('2026-12-31','KEVIN','malam'),
+  ('2026-12-01','PUTRI','malam'), ('2026-12-02','PUTRI','pagi'), ('2026-12-03','PUTRI','libur'), ('2026-12-04','PUTRI','malam'), ('2026-12-05','PUTRI','pagi'), ('2026-12-06','PUTRI','malam'),
+  ('2026-12-07','PUTRI','malam'), ('2026-12-08','PUTRI','malam'), ('2026-12-09','PUTRI','pagi'), ('2026-12-10','PUTRI','libur'), ('2026-12-11','PUTRI','malam'), ('2026-12-12','PUTRI','malam'),
+  ('2026-12-13','PUTRI','malam'), ('2026-12-14','PUTRI','pagi'), ('2026-12-15','PUTRI','malam'), ('2026-12-16','PUTRI','pagi'), ('2026-12-17','PUTRI','libur'), ('2026-12-18','PUTRI','malam'),
+  ('2026-12-19','PUTRI','pagi'), ('2026-12-20','PUTRI','malam'), ('2026-12-21','PUTRI','pagi'), ('2026-12-22','PUTRI','malam'), ('2026-12-23','PUTRI','pagi'), ('2026-12-24','PUTRI','libur'),
+  ('2026-12-25','PUTRI','malam'), ('2026-12-26','PUTRI','malam'), ('2026-12-27','PUTRI','malam'), ('2026-12-28','PUTRI','pagi'), ('2026-12-29','PUTRI','malam'), ('2026-12-30','PUTRI','pagi'),
+  ('2026-12-31','PUTRI','libur'),
+  ('2026-12-01','RIFKY','pagi'), ('2026-12-02','RIFKY','libur'), ('2026-12-03','RIFKY','malam'), ('2026-12-04','RIFKY','pagi'), ('2026-12-05','RIFKY','malam'), ('2026-12-06','RIFKY','pagi'),
+  ('2026-12-07','RIFKY','malam'), ('2026-12-08','RIFKY','pagi'), ('2026-12-09','RIFKY','libur'), ('2026-12-10','RIFKY','malam'), ('2026-12-11','RIFKY','malam'), ('2026-12-12','RIFKY','pagi'),
+  ('2026-12-13','RIFKY','malam'), ('2026-12-14','RIFKY','malam'), ('2026-12-15','RIFKY','pagi'), ('2026-12-16','RIFKY','libur'), ('2026-12-17','RIFKY','malam'), ('2026-12-18','RIFKY','malam'),
+  ('2026-12-19','RIFKY','malam'), ('2026-12-20','RIFKY','malam'), ('2026-12-21','RIFKY','malam'), ('2026-12-22','RIFKY','pagi'), ('2026-12-23','RIFKY','libur'), ('2026-12-24','RIFKY','malam'),
+  ('2026-12-25','RIFKY','pagi'), ('2026-12-26','RIFKY','pagi'), ('2026-12-27','RIFKY','malam'), ('2026-12-28','RIFKY','malam'), ('2026-12-29','RIFKY','pagi'), ('2026-12-30','RIFKY','libur'),
+  ('2026-12-31','RIFKY','malam'),
+  ('2026-12-01','VIONA','malam'), ('2026-12-02','VIONA','malam'), ('2026-12-03','VIONA','pagi'), ('2026-12-04','VIONA','malam'), ('2026-12-05','VIONA','malam'), ('2026-12-06','VIONA','malam'),
+  ('2026-12-07','VIONA','pagi'), ('2026-12-08','VIONA','libur'), ('2026-12-09','VIONA','malam'), ('2026-12-10','VIONA','pagi'), ('2026-12-11','VIONA','pagi'), ('2026-12-12','VIONA','malam'),
+  ('2026-12-13','VIONA','pagi'), ('2026-12-14','VIONA','libur'), ('2026-12-15','VIONA','malam'), ('2026-12-16','VIONA','malam'), ('2026-12-17','VIONA','pagi'), ('2026-12-18','VIONA','pagi'),
+  ('2026-12-19','VIONA','malam'), ('2026-12-20','VIONA','pagi'), ('2026-12-21','VIONA','libur'), ('2026-12-22','VIONA','malam'), ('2026-12-23','VIONA','malam'), ('2026-12-24','VIONA','pagi'),
+  ('2026-12-25','VIONA','malam'), ('2026-12-26','VIONA','malam'), ('2026-12-27','VIONA','pagi'), ('2026-12-28','VIONA','libur'), ('2026-12-29','VIONA','malam'), ('2026-12-30','VIONA','malam'),
+  ('2026-12-31','VIONA','pagi')
+) as v(d, n, s)
+left join staff_profiles p on upper(p.nickname) = v.n
+on conflict (work_date, name) do nothing;
