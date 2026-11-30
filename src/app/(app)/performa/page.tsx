@@ -76,6 +76,7 @@ export default async function Performa({ searchParams }: { searchParams: Promise
   return (
     <>
       <p className="eyebrow">Performa checklist staff</p>
+      <p><Link className="btn small" href={`/performa/evaluasi?bulan=${anchor.slice(0, 7)}`}>Evaluasi bulanan per staff (presensi + checklist) ›</Link></p>
       <div className="filters">
         {PERIODS.map((x) => (
           <Link key={x.id} className="chip" aria-pressed={x.id === period} href={href({ p: x.id, tgl: undefined })}>{x.label}</Link>
