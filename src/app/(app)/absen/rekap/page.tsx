@@ -8,7 +8,7 @@ import { SHIFTS, clock, durationLabel, minutesWorked, summarize, type Attendance
 import { DatePick } from "../../checklist/DatePick";
 import { deleteAttendance, fixClockOut, saveLocation } from "../actions";
 import { HereButton } from "./HereButton";
-import { JADWAL, checkAttendance, type SchedCheck, type ScheduleRow } from "@/lib/jadwal";
+import { JADWAL, checkAttendance, monthLabel, type SchedCheck, type ScheduleRow } from "@/lib/jadwal";
 import { fullName, scheduleName, shortName } from "@/lib/names";
 import { loadNames } from "@/lib/names-server";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -37,6 +37,11 @@ const shiftDay = (date: string, days: number) => {
 
 const monthName = (date: string) =>
   new Date(date + "T00:00:00").toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+
+const prevMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+};
 
 const meters = (m: number | null) => (m == null ? "" : `${Math.round(m)} m`);
 
@@ -177,6 +182,14 @@ export default async function Rekap({ searchParams }: { searchParams: Promise<{ 
           </div>
         )}
         <p className="muted small">Total jam hanya menghitung absen yang sudah clock out.</p>
+        <p className="row" style={{ marginTop: 10, flexWrap: "wrap", gap: 8 }}>
+          {[prevMonth(date.slice(0, 7)), date.slice(0, 7)].map((b) => (
+            <a key={b} className="btn small" href={`/absen/rekap/csv?bulan=${b}`} download>
+              Unduh rekap {monthLabel(b)} (Excel)
+            </a>
+          ))}
+        </p>
+        <p className="help small">Satu baris per staff per hari: jadwal, jam masuk dan keluar, durasi, telat. Untuk hitung gaji.</p>
       </section>
 
       <section className="panel" id="lokasi">
