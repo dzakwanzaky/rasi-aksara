@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/admin";
 import { clock, minutesWorked, shiftLabel, type AttendanceRow } from "@/lib/absen";
 import { SHIFT_START, dayShort, jadwalInfo, type ScheduleRow } from "@/lib/jadwal";
+import { actualShift } from "@/lib/evaluasi";
 import { fullName, scheduleName, shortName } from "@/lib/names";
 import { loadNames } from "@/lib/names-server";
 
@@ -60,7 +61,7 @@ export async function GET(req: Request) {
     }
     for (const a of l.abs) {
       const min = minutesWorked(a);
-      const startIso = new Date(`${a.work_date}T${SHIFT_START[a.shift as "pagi" | "malam"] ?? "00:00"}:00+07:00`).getTime();
+      const startIso = new Date(`${a.work_date}T${SHIFT_START[actualShift(a.work_date, a.clock_in)]}:00+07:00`).getTime();
       const late = Math.round((Date.parse(a.clock_in) - startIso) / 60000);
       const status = !a.clock_out ? "Lupa clock out"
         : l.jadwal === "libur" ? "Masuk di hari libur"
