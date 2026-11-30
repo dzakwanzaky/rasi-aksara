@@ -504,3 +504,17 @@ nav.tabs a.pending { animation: tabpulse 1s ease-in-out infinite; }
   .sk, nav.tabs a.pending { animation: none; }
   .navbar.loading { transition-duration: .3s; }
 }
+
+/* Evaluasi staff (/performa/evaluasi) */
+.eval .eyebrow { margin: 4px 0 0; }
+.eval td.warn { color: var(--warn); font-weight: 600; }
+.eval td.bad { color: var(--bad); font-weight: 600; }
+.eval-notes { margin: 0; padding-left: 18px; font-size: .85rem; display: grid; gap: 3px; }
+.eval-notes .bad { color: var(--bad); }
+.eval-notes .good { color: var(--accent); }
+@media print {
+  .noprint, header, nav, .navbar, .tabs { display: none !important; }
+  .eval-list { grid-template-columns: 1fr 1fr; }
+  .eval-card { break-inside: avoid; }
+  .perf-how { break-before: auto; }
+}
