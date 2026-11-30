@@ -80,6 +80,7 @@ export default async function Evaluasi({ searchParams }: { searchParams: Promise
       <p className="row noprint" style={{ gap: 8, flexWrap: "wrap" }}>
         <PrintButton />
         <a className="btn small" href={`/absen/rekap/csv?bulan=${bulan}`} download>Unduh rekap absen (Excel)</a>
+        <a className="btn small" href={`/performa/evaluasi/csv?bulan=${bulan}`} download>Unduh data checklist (Excel)</a>
       </p>
       {attErr && <p className="error">Data absen belum bisa dibaca: {attErr.message}</p>}
       {bulan === thisMonth && <p className="muted small">Bulan berjalan: dihitung sampai hari ini.</p>}
