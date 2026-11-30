@@ -13,6 +13,9 @@ const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slic
 /** Minutes after midnight WIB on `date` of the instant `iso`. */
 const minOf = (date: string, iso: string) => Math.round((Date.parse(iso) - Date.parse(`${date}T00:00:00+07:00`)) / 60000);
 
+/** The shift someone really came for: clocking in before 12.00 is pagi, from 12.00 malam. */
+export const actualShift = (date: string, clockIn: string): "pagi" | "malam" => (minOf(date, clockIn) < 12 * 60 ? "pagi" : "malam");
+
 export type Late = { date: string; shift: string; minutes: number };
 
 export type Presensi = {
@@ -74,13 +77,14 @@ export function presensi(sched: ScheduleRow[], att: AttendanceRow[], from: strin
     const p = get(u);
     p.present++;
     const first = [...rows].sort((a, b) => a.clock_in.localeCompare(b.clock_in))[0];
-    const shift = (first.shift === "malam" ? "malam" : "pagi") as "pagi" | "malam";
+    // Judge by the clock-in time, not the shift picked: staff sometimes pick pagi when coming at 14.30.
+    const shift = actualShift(date, first.clock_in);
     const lateBy = minOf(date, first.clock_in) - toMin(SHIFT_START[shift]);
     if (lateBy > TELAT_TOLERANSI) { p.late.push({ date, shift, minutes: lateBy }); p.lateMinutes += lateBy; }
     for (const a of rows) {
       if (!a.clock_out) { if (date < today) p.forgotOut.push(date); continue; }
       p.worked += Math.max(0, Math.round((Date.parse(a.clock_out) - Date.parse(a.clock_in)) / 60000));
-      const s = (a.shift === "malam" ? "malam" : "pagi") as "pagi" | "malam";
+      const s = actualShift(date, a.clock_in);
       const earlyBy = toMin(SHIFT_END[s]) - minOf(date, a.clock_out);
       if (earlyBy > TELAT_TOLERANSI) p.early.push({ date, shift: s, minutes: earlyBy });
     }

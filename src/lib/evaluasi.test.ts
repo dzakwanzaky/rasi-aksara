@@ -39,4 +39,9 @@ describe("presensi", () => {
     expect(k.worked).toBe(472 + 365);
     expect(people.get("putri")!.late).toEqual([]);
   });
+
+  it("judges lateness by the clock-in time when the wrong shift was picked", () => {
+    const { people } = presensi([plan("rafi", "2026-11-20", "pagi")], [att("rafi", "2026-11-20", "pagi", "14.29".replace(".", ":"), "22:30")], "2026-11-01", "2026-11-30", "2026-11-21");
+    expect(people.get("rafi")!.late).toEqual([]);
+  });
 });
