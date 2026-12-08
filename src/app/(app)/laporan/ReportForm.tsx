@@ -91,14 +91,13 @@ export function ReportForm(props: {
       const counts = pecahanOf({ ...draft, [key]: text });
       // The drawer total is never typed: it is the sum of the counts.
       extra = { tunai_pecahan: Object.keys(counts).length ? counts : null, tunai_aktual: totalPecahan(counts) };
-      key = "tunai_pecahan";
-      value = extra.tunai_pecahan;
     } else if (isMoney(key)) {
       const n = readRupiah(text);
       if (Number.isNaN(n)) return; // not a number yet: keep it on screen, red, unsaved
       value = n;
     }
-    const fields = { ...pending.current.get(shift), [key]: value, ...extra };
+    // Pecahan boxes save as the whole breakdown + total, never as their own column.
+    const fields = isPecahan(key) ? { ...pending.current.get(shift), ...extra } : { ...pending.current.get(shift), [key]: value };
     // A new report keeps the usual modal unless someone types another one.
     if (!saved[shift] && !("modal" in fields)) fields.modal = readRupiah(draft.modal) ?? DEFAULT_MODAL;
     pending.current.set(shift, fields);
