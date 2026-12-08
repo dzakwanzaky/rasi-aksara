@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  DEFAULT_MODAL, MONEY_FIELDS, SHIFTS, formatNumber, hasil, omsetLain, readRupiah, rupiah, selisih,
-  type MoneyKey, type Report, type ShiftId,
+  DEFAULT_MODAL, MONEY_FIELDS, PECAHAN, SHIFTS, formatNumber, hasil, omsetLain, pecahanHint, pecahanLabel, readJumlah,
+  readRupiah, rupiah, selisih, totalPecahan, type MoneyKey, type Pecahan, type Report, type ShiftId,
 } from "@/lib/laporan";
 
 type Draft = Record<string, string>;
@@ -13,7 +13,22 @@ const TEXT_FIELDS = ["pengeluaran_note", "catatan"] as const;
 const toDraft = (r?: Partial<Report>): Draft => ({
   ...Object.fromEntries(MONEY_FIELDS.map((f) => [f.key, formatNumber(r ? r[f.key] : f.key === "modal" ? DEFAULT_MODAL : null)])),
   ...Object.fromEntries(TEXT_FIELDS.map((k) => [k, r?.[k] ?? ""])),
+  ...Object.fromEntries(PECAHAN.map((v) => [pKey(v), r?.tunai_pecahan?.[String(v)]?.toString() ?? ""])),
 });
+// Drawer counts live in the draft as p_100000, p_50000, …
+const pKey = (v: number) => `p_${v}`;
+const isPecahan = (k: string) => k.startsWith("p_");
+/** The counts as they stand in the boxes; boxes that are empty or not a number are left out. */
+function pecahanOf(d: Draft): Pecahan {
+  const out: Pecahan = {};
+  for (const v of PECAHAN) {
+    const n = readJumlah(d[pKey(v)] ?? "");
+    if (n != null && !Number.isNaN(n)) out[String(v)] = n;
+  }
+  return out;
+}
+// Until migration 0024 is run the column is missing; the total still saves without the breakdown.
+let noPecahanColumn = false;
 const isMoney = (k: string): k is MoneyKey => MONEY_FIELDS.some((f) => f.key === k);
 const when = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
@@ -42,11 +57,19 @@ export function ReportForm(props: {
     if (!batch.length) return;
     const { data: { session: auth } } = await supabase.auth.getSession();
     const stamp = { updated_by: auth?.user.id, updated_by_name: me, updated_at: new Date().toISOString() };
-    const results = await Promise.all(batch.map(([s, fields]) =>
-      supabase.from("daily_reports")
-        .upsert({ report_date: date, shift: s, ...fields, ...stamp }, { onConflict: "report_date,shift" })
-        .select().single(),
-    ));
+    const save = (s: ShiftId, fields: Record<string, unknown>) => {
+      const row: Record<string, unknown> = { report_date: date, shift: s, ...fields, ...stamp };
+      if (noPecahanColumn) delete row.tunai_pecahan;
+      return supabase.from("daily_reports").upsert(row, { onConflict: "report_date,shift" }).select().single();
+    };
+    const results = await Promise.all(batch.map(async ([s, fields]) => {
+      const res = await save(s, fields);
+      if (res.error && !noPecahanColumn && "tunai_pecahan" in fields && /tunai_pecahan/.test(res.error.message)) {
+        noPecahanColumn = true;
+        return save(s, fields);
+      }
+      return res;
+    }));
     if (results.some((r) => r.error)) {
       batch.forEach(([s, f]) => pending.current.set(s, { ...f, ...pending.current.get(s) }));
       setSaveState("error");
@@ -61,12 +84,21 @@ export function ReportForm(props: {
   function type(key: string, text: string) {
     setDrafts((prev) => ({ ...prev, [shift]: { ...(prev[shift] ?? toDraft()), [key]: text } }));
     let value: unknown = text;
-    if (isMoney(key)) {
+    let extra: Record<string, unknown> = {};
+    if (isPecahan(key)) {
+      const n = readJumlah(text);
+      if (Number.isNaN(n)) return;
+      const counts = pecahanOf({ ...draft, [key]: text });
+      // The drawer total is never typed: it is the sum of the counts.
+      extra = { tunai_pecahan: Object.keys(counts).length ? counts : null, tunai_aktual: totalPecahan(counts) };
+      key = "tunai_pecahan";
+      value = extra.tunai_pecahan;
+    } else if (isMoney(key)) {
       const n = readRupiah(text);
       if (Number.isNaN(n)) return; // not a number yet: keep it on screen, red, unsaved
       value = n;
     }
-    const fields = { ...pending.current.get(shift), [key]: value };
+    const fields = { ...pending.current.get(shift), [key]: value, ...extra };
     // A new report keeps the usual modal unless someone types another one.
     if (!saved[shift] && !("modal" in fields)) fields.modal = readRupiah(draft.modal) ?? DEFAULT_MODAL;
     pending.current.set(shift, fields);
@@ -91,6 +123,12 @@ export function ReportForm(props: {
     const n = readRupiah(draft[f.key] ?? "");
     return [f.key, n == null || Number.isNaN(n) ? null : n];
   })) as Partial<Report>;
+  const counts = pecahanOf(draft);
+  const laci = totalPecahan(counts);
+  // Reports from before 8 Des have a typed total and no counts: keep that total until someone counts.
+  const lama = laci == null && !saved[shift]?.tunai_pecahan ? saved[shift]?.tunai_aktual ?? null : null;
+  nums.tunai_aktual = laci ?? lama;
+  const modal = nums.modal ?? DEFAULT_MODAL;
   const diff = selisih(nums);
   const out = hasil(nums);
   const lain = omsetLain(nums);
@@ -121,7 +159,7 @@ export function ReportForm(props: {
         <p className="note">Ini laporan hari yang sudah lewat, jadi hanya bisa dilihat dan tidak bisa diubah.</p>
       ) : (
         <p className="autosave-note">
-          <b>✓ Tersimpan otomatis.</b> Isi angka dari Majoo dan hasil hitung uang di laci. Plus/minus dihitung sendiri.
+          <b>✓ Tersimpan otomatis.</b> Isi angka dari Majoo, lalu hitung uang di laci per pecahan. Total, plus/minus dan hasil dihitung sendiri.
         </p>
       )}
 
@@ -129,7 +167,7 @@ export function ReportForm(props: {
         <section className="ck-section">
           <h3>Angka shift ini</h3>
           <div className="lp-fields">
-            {MONEY_FIELDS.map((f) => {
+            {MONEY_FIELDS.filter((f) => f.key !== "tunai_aktual").map((f) => {
               const bad = Number.isNaN(readRupiah(draft[f.key] ?? ""));
               return (
                 <label key={f.key} className="lp-field">
@@ -154,6 +192,42 @@ export function ReportForm(props: {
               );
             })}
           </div>
+        </section>
+
+        <section className="ck-section">
+          <h3>Hitung uang di laci</h3>
+          <p className="muted small lp-laci-help">Tulis <b>jumlah lembar / keping</b> tiap pecahan, termasuk modal. Kosongkan kalau tidak ada.</p>
+          <div className="lp-laci">
+            {PECAHAN.map((v) => {
+              const k = pKey(v);
+              const n = readJumlah(draft[k] ?? "");
+              const bad = Number.isNaN(n);
+              return (
+                <label key={v} className="lp-laci-row">
+                  <span className="lp-laci-nom"><b>{pecahanLabel(v)}</b><small>{pecahanHint(v)}</small></span>
+                  <span className="lp-laci-x">×</span>
+                  <input
+                    className={bad ? "bad" : undefined} inputMode="numeric" autoComplete="off" placeholder="0" aria-label={`Jumlah ${pecahanLabel(v)}`}
+                    value={draft[k] ?? ""} onChange={(e) => type(k, e.target.value)}
+                  />
+                  <span className="lp-laci-sub">{n && !bad ? formatNumber(v * n) : ""}</span>
+                </label>
+              );
+            })}
+          </div>
+          <div className="lp-sum lp-laci-total">
+            <div className="lp-sum-row">
+              <span>Total uang di laci<small>Tunai aktual, termasuk modal</small></span>
+              <b>{nums.tunai_aktual == null ? "–" : rupiah(nums.tunai_aktual)}</b>
+            </div>
+            <div className="lp-sum-row">
+              <span>Setelah modal<small>Total − modal {rupiah(modal)}</small></span>
+              <b>{nums.tunai_aktual == null ? "–" : rupiah(nums.tunai_aktual - modal)}</b>
+            </div>
+          </div>
+          {lama != null && (
+            <p className="muted small">Laporan ini diisi sebelum ada hitungan per pecahan (total diketik langsung).</p>
+          )}
         </section>
 
         <section className="ck-section">

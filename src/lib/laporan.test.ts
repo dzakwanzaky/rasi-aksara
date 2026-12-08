@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasil, omsetLain, readRupiah, rupiah, selisih, shiftForTime, totals } from "./laporan";
+import { hasil, readJumlah, totalPecahan, omsetLain, readRupiah, rupiah, selisih, shiftForTime, totals } from "./laporan";
 
 // Numbers from the LAPORAN HARIAN sheet.
 const okt5 = { omset: 1673000, tunai_sistem: 697500, tf_sistem: 951000, tunai_aktual: 698000, pengeluaran: 60000, modal: 200000 };
@@ -16,6 +16,15 @@ describe("laporan harian", () => {
   it("shows sales outside tunai and TF", () => {
     expect(omsetLain(okt5)).toBe(24500);
     expect(omsetLain({ omset: 1 })).toBeNull();
+  });
+  it("adds up the drawer per denomination", () => {
+    expect(totalPecahan({ "100000": 3, "50000": 2, "2000": 4, "500": 3, "200": 1 })).toBe(409700);
+    expect(totalPecahan({ "1000": 0 })).toBe(0);
+    expect(totalPecahan({})).toBeNull();
+    expect(totalPecahan(null)).toBeNull();
+    expect(readJumlah("12")).toBe(12);
+    expect(readJumlah(" ")).toBeNull();
+    expect(readJumlah("2,5")).toBeNaN();
   });
   it("reads rupiah as staff type it", () => {
     expect(readRupiah("1.673.000")).toBe(1673000);
