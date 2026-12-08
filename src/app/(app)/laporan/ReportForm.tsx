@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  DEFAULT_MODAL, MONEY_FIELDS, PECAHAN, SHIFTS, formatNumber, hasil, omsetLain, pecahanHint, pecahanLabel, readJumlah,
+  DEFAULT_MODAL, MONEY_FIELDS, PECAHAN, SHIFTS, formatNumber, hasil, omsetLain, readJumlah,
   readRupiah, rupiah, selisih, totalPecahan, type MoneyKey, type Pecahan, type Report, type ShiftId,
 } from "@/lib/laporan";
 
@@ -13,17 +13,17 @@ const TEXT_FIELDS = ["pengeluaran_note", "catatan"] as const;
 const toDraft = (r?: Partial<Report>): Draft => ({
   ...Object.fromEntries(MONEY_FIELDS.map((f) => [f.key, formatNumber(r ? r[f.key] : f.key === "modal" ? DEFAULT_MODAL : null)])),
   ...Object.fromEntries(TEXT_FIELDS.map((k) => [k, r?.[k] ?? ""])),
-  ...Object.fromEntries(PECAHAN.map((v) => [pKey(v), r?.tunai_pecahan?.[String(v)]?.toString() ?? ""])),
+  ...Object.fromEntries(PECAHAN.map((d) => [pKey(d.key), r?.tunai_pecahan?.[d.key]?.toString() ?? ""])),
 });
 // Drawer counts live in the draft as p_100000, p_50000, …
-const pKey = (v: number) => `p_${v}`;
+const pKey = (key: string) => `p_${key}`;
 const isPecahan = (k: string) => k.startsWith("p_");
 /** The counts as they stand in the boxes; boxes that are empty or not a number are left out. */
 function pecahanOf(d: Draft): Pecahan {
   const out: Pecahan = {};
-  for (const v of PECAHAN) {
-    const n = readJumlah(d[pKey(v)] ?? "");
-    if (n != null && !Number.isNaN(n)) out[String(v)] = n;
+  for (const p of PECAHAN) {
+    const n = readJumlah(d[pKey(p.key)] ?? "");
+    if (n != null && !Number.isNaN(n)) out[p.key] = n;
   }
   return out;
 }
@@ -198,19 +198,19 @@ export function ReportForm(props: {
           <h3>Hitung uang di laci</h3>
           <p className="muted small lp-laci-help">Tulis <b>jumlah lembar / keping</b> tiap pecahan, termasuk modal. Kosongkan kalau tidak ada.</p>
           <div className="lp-laci">
-            {PECAHAN.map((v) => {
-              const k = pKey(v);
+            {PECAHAN.map((p) => {
+              const k = pKey(p.key);
               const n = readJumlah(draft[k] ?? "");
               const bad = Number.isNaN(n);
               return (
-                <label key={v} className="lp-laci-row">
-                  <span className="lp-laci-nom"><b>{pecahanLabel(v)}</b><small>{pecahanHint(v)}</small></span>
+                <label key={p.key} className="lp-laci-row">
+                  <span className="lp-laci-nom"><b>{p.label}</b><small className={p.jenis}>{p.jenis === "kertas" ? "uang kertas" : "koin"}</small></span>
                   <span className="lp-laci-x">×</span>
                   <input
-                    className={bad ? "bad" : undefined} inputMode="numeric" autoComplete="off" placeholder="0" aria-label={`Jumlah ${pecahanLabel(v)}`}
+                    className={bad ? "bad" : undefined} inputMode="numeric" autoComplete="off" placeholder="0" aria-label={`Jumlah ${p.label} ${p.jenis}`}
                     value={draft[k] ?? ""} onChange={(e) => type(k, e.target.value)}
                   />
-                  <span className="lp-laci-sub">{n && !bad ? formatNumber(v * n) : ""}</span>
+                  <span className="lp-laci-sub">{n && !bad ? formatNumber(p.nilai * n) : ""}</span>
                 </label>
               );
             })}

@@ -23,25 +23,40 @@ export type MoneyKey = (typeof MONEY_FIELDS)[number]["key"];
 export const DEFAULT_MODAL = 200000;
 
 // Zaky, 8 Des 2026: staff count the drawer per denomination (lembar/keping) and the app adds it up,
-// so tunai aktual is never added up by hand. 1rb notes and coins are counted together.
-export const PECAHAN = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200] as const;
+// so tunai aktual is never added up by hand. 1rb notes and 1rb coins are counted separately.
+// `key` is what is stored in daily_reports.tunai_pecahan.
+export const PECAHAN = [
+  { key: "100000", nilai: 100000, label: "100rb", jenis: "kertas" },
+  { key: "50000", nilai: 50000, label: "50rb", jenis: "kertas" },
+  { key: "20000", nilai: 20000, label: "20rb", jenis: "kertas" },
+  { key: "10000", nilai: 10000, label: "10rb", jenis: "kertas" },
+  { key: "5000", nilai: 5000, label: "5rb", jenis: "kertas" },
+  { key: "2000", nilai: 2000, label: "2rb", jenis: "kertas" },
+  { key: "1000", nilai: 1000, label: "1rb", jenis: "kertas" },
+  { key: "1000k", nilai: 1000, label: "1rb", jenis: "koin" },
+  { key: "500", nilai: 500, label: "500", jenis: "koin" },
+  { key: "200", nilai: 200, label: "200", jenis: "koin" },
+  { key: "100", nilai: 100, label: "100", jenis: "koin" },
+] as const;
 export type Pecahan = Partial<Record<string, number>>;
-export const pecahanLabel = (v: number) => (v >= 1000 ? `${v / 1000}rb` : String(v));
-export const pecahanHint = (v: number) => (v === 1000 ? "uang kertas + koin" : v < 1000 ? "koin" : "lembar");
 
 /** Total rupiah from counts per denomination. Null when nothing is counted yet. */
 export function totalPecahan(p: Pecahan | null | undefined): number | null {
   if (!p) return null;
   let total = 0;
   let any = false;
-  for (const v of PECAHAN) {
-    const n = p[String(v)];
+  for (const d of PECAHAN) {
+    const n = p[d.key];
     if (n == null) continue;
     any = true;
-    total += v * n;
+    total += d.nilai * n;
   }
   return any ? total : null;
 }
+
+/** "100rb x3; 1rb koin x5" for the CSV. */
+export const rincianPecahan = (p: Pecahan | null | undefined) =>
+  PECAHAN.filter((d) => p?.[d.key]).map((d) => `${d.label}${d.key === "1000k" ? " koin" : ""} x${p![d.key]}`).join("; ");
 
 /** Reads a count of notes/coins: "12" → 12, empty → null, anything else → NaN. */
 export function readJumlah(v: string): number | null {
