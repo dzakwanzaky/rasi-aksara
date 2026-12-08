@@ -409,6 +409,7 @@ main > .eyebrow:first-child, .wrap > nav + .eyebrow { margin-top: 14px; }
 .lp-laci-nom { display: grid; }
 .lp-laci-nom b { font-family: var(--mono); font-size: 1.05rem; }
 .lp-laci-nom small { font-size: .74rem; color: var(--muted); }
+.lp-laci-nom small.koin { color: #8a6a1f; font-weight: 600; }
 .lp-laci-x { color: var(--muted); }
 .lp-laci-row input { width: 100%; font-family: var(--mono); font-size: 16px; text-align: center; padding: 8px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 .lp-laci-row input.bad { border-color: var(--bad); }

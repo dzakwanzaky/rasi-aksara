@@ -18,7 +18,7 @@ describe("laporan harian", () => {
     expect(omsetLain({ omset: 1 })).toBeNull();
   });
   it("adds up the drawer per denomination", () => {
-    expect(totalPecahan({ "100000": 3, "50000": 2, "2000": 4, "500": 3, "200": 1 })).toBe(409700);
+    expect(totalPecahan({ "100000": 3, "50000": 2, "2000": 4, "1000": 2, "1000k": 3, "500": 3, "200": 1, "100": 4 })).toBe(415100);
     expect(totalPecahan({ "1000": 0 })).toBe(0);
     expect(totalPecahan({})).toBeNull();
     expect(totalPecahan(null)).toBeNull();
