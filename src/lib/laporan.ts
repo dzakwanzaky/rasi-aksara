@@ -22,9 +22,38 @@ export const MONEY_FIELDS = [
 export type MoneyKey = (typeof MONEY_FIELDS)[number]["key"];
 export const DEFAULT_MODAL = 200000;
 
+// Zaky, 8 Des 2026: staff count the drawer per denomination (lembar/keping) and the app adds it up,
+// so tunai aktual is never added up by hand. 1rb notes and coins are counted together.
+export const PECAHAN = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200] as const;
+export type Pecahan = Partial<Record<string, number>>;
+export const pecahanLabel = (v: number) => (v >= 1000 ? `${v / 1000}rb` : String(v));
+export const pecahanHint = (v: number) => (v === 1000 ? "uang kertas + koin" : v < 1000 ? "koin" : "lembar");
+
+/** Total rupiah from counts per denomination. Null when nothing is counted yet. */
+export function totalPecahan(p: Pecahan | null | undefined): number | null {
+  if (!p) return null;
+  let total = 0;
+  let any = false;
+  for (const v of PECAHAN) {
+    const n = p[String(v)];
+    if (n == null) continue;
+    any = true;
+    total += v * n;
+  }
+  return any ? total : null;
+}
+
+/** Reads a count of notes/coins: "12" → 12, empty → null, anything else → NaN. */
+export function readJumlah(v: string): number | null {
+  const s = v.replace(/[\s.]/g, "");
+  if (!s) return null;
+  return /^\d{1,5}$/.test(s) ? Number(s) : NaN;
+}
+
 export type Report = {
   report_date: string;
   shift: ShiftId;
+  tunai_pecahan?: Pecahan | null;
   pengeluaran_note: string | null;
   catatan: string | null;
   updated_by_name: string | null;

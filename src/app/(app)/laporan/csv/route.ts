@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { SHIFTS, hasil, selisih, shiftLabel, type Report } from "@/lib/laporan";
+import { PECAHAN, SHIFTS, hasil, pecahanLabel, selisih, shiftLabel, type Report } from "@/lib/laporan";
 
 // Laporan harian for one month (?bulan=2026-10), or every report without it, one row per shift,
 // with the same columns as the old LAPORAN HARIAN sheet. Opens in Excel / Google Sheets.
@@ -22,13 +22,14 @@ export async function GET(req: Request) {
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const rows: unknown[][] = [[
-    "TANGGAL", "SHIFT", "OMSET", "TUNAI SISTEM", "TF SISTEM", "TUNAI AKTUAL", "PLUS", "MINUS",
+    "TANGGAL", "SHIFT", "OMSET", "TUNAI SISTEM", "TF SISTEM", "TUNAI AKTUAL", "RINCIAN PECAHAN", "PLUS", "MINUS",
     "PENGELUARAN", "KETERANGAN PENGELUARAN", "MODAL", "HASIL", "CATATAN", "DIISI OLEH",
   ]];
   for (const r of reports) {
     const d = selisih(r);
     rows.push([
       r.report_date, shiftLabel(r.shift), r.omset, r.tunai_sistem, r.tf_sistem, r.tunai_aktual,
+      PECAHAN.filter((v) => r.tunai_pecahan?.[String(v)]).map((v) => `${pecahanLabel(v)} x${r.tunai_pecahan![String(v)]}`).join("; "),
       d != null && d > 0 ? d : "", d != null && d < 0 ? -d : "",
       r.pengeluaran, r.pengeluaran_note, r.modal, hasil(r), r.catatan, r.updated_by_name,
     ]);
