@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/admin";
 import { todayJakarta } from "@/lib/data";
+import { nextCekRows } from "@/lib/performa-server";
 import { COUNT_FROM, OWN_SHARE, pct, summarize, type Row, type StaffStat } from "@/lib/performa";
 import { TELAT_TOLERANSI, presensi, type Presensi } from "@/lib/evaluasi";
 import { monthLabel, type ScheduleRow } from "@/lib/jadwal";
@@ -48,13 +49,14 @@ export default async function Evaluasi({ searchParams }: { searchParams: Promise
   const ckFrom = from < COUNT_FROM ? COUNT_FROM : from;
   for (let page = 0; ; page++) {
     const { data, error } = await supabase.from("checklist_entries")
-      .select("check_date, key, done, done_by, done_at")
+      .select("check_date, key, done, done_by, done_at, value")
       .gte("check_date", ckFrom).lte("check_date", last).eq("done", true)
       .order("check_date").order("key").range(page * 1000, page * 1000 + 999);
     if (error) break;
     rows.push(...((data ?? []) as Row[]));
     if (!data || data.length < 1000) break;
   }
+  rows.push(...(await nextCekRows(supabase, last)));
   const book = await loadNames(supabase);
   const { people: pres, closed } = presensi((sched ?? []) as ScheduleRow[], (att ?? []) as AttendanceRow[], from, last, today);
   const ck = summarize(rows, { from: ckFrom, to: last, today, hourNow: hourNowJakarta() });

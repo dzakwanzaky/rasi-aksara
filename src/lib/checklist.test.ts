@@ -59,3 +59,13 @@ describe("checklist keys", () => {
     expect(after).toContain("handover:token");
   });
 });
+
+describe("prepare check", () => {
+  it("stores only problems and reads them back", async () => {
+    const { formatCek, parseCek, cekSource } = await import("./checklist");
+    expect(formatCek({ "prep-susu": "kurang", "prep-sirup": undefined })).toBe("prep-susu:kurang");
+    expect(parseCek("prep-susu:kurang;prep-x:aneh;")).toEqual({ "prep-susu": "kurang" });
+    expect(cekSource("opening:cek-kitchen", "2026-12-11")).toMatchObject({ date: "2026-12-10", keys: expect.arrayContaining(["closing:prep-sambal"]) });
+    expect(cekSource("handover:cek-bar", "2026-12-11")?.keys[0]).toBe("handover:prep-espresso");
+  });
+});

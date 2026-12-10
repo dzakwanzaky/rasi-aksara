@@ -139,3 +139,33 @@ describe("summarize", () => {
     expect(s.missed.map((r) => r.hour)).toEqual([14, 17, 20]);
   });
 });
+
+describe("prepare double check (from 11 Des 2026)", () => {
+  const d = "2026-12-12";
+  const opts = { from: d, to: d, today: "2026-12-20", hourNow: 12 };
+  const cek = (date: string, key: string, by: string, time: string, value: string): Row => ({ ...tick(date, key, by, time), value });
+
+  it("cancels points of prepare the next shift rejected, and counts it as not done", () => {
+    const rows = [
+      tick(d, "handover:prep-susu", "rifky", "13:40"),
+      tick(d, "handover:prep-sirup", "rifky", "13:45"),
+      cek(d, "handover:cek-bar", "putri", "14:20", "prep-susu:kurang"),
+      tick(d, "closing:prep-espresso", "putri", "21:00"),
+      // Next morning's opening judges tonight's closing prepare.
+      cek("2026-12-13", "opening:cek-bar", "kafin", "07:20", "prep-espresso:kosong"),
+    ];
+    const s = summarize(rows, opts);
+    const rifky = s.staff.find((x) => x.name === "rifky")!;
+    expect(rifky.ticks).toBe(1);
+    expect(rifky.rejected).toMatchObject([{ key: "handover:prep-susu", why: "Jumlah kurang", checkedBy: "putri" }]);
+    expect(s.staff.find((x) => x.name === "putri")!.rejected).toMatchObject([{ key: "closing:prep-espresso", why: "Tidak dibuat", checkedBy: "kafin" }]);
+    expect(s.rejected).toHaveLength(2);
+    const morning = s.shifts.find((x) => x.morning)!;
+    expect(morning.open.some((l) => l.includes("ditolak: Jumlah kurang"))).toBe(true);
+  });
+
+  it("ignores problems marked on a check nobody ticked", () => {
+    const rows = [tick(d, "handover:prep-susu", "rifky", "13:40"), { ...cek(d, "handover:cek-bar", "putri", "14:20", "prep-susu:kurang"), done: false }];
+    expect(summarize(rows, opts).rejected).toHaveLength(0);
+  });
+});

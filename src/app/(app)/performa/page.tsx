@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/admin";
 import { todayJakarta } from "@/lib/data";
 import { dateLabel } from "@/lib/types";
-import { COUNT_FROM, LATE_AFTER_MIN, OWN_SHARE, PERIODS, hhmm, pct, periodRange, summarize, type Period, type Row, type StaffStat } from "@/lib/performa";
+import { nextCekRows } from "@/lib/performa-server";
+import { COUNT_FROM, LATE_AFTER_MIN, OWN_SHARE, PERIODS, hhmm, pct, periodRange, summarize, type Period, type Rejected, type Row, type StaffStat } from "@/lib/performa";
 import { PhotoGrid, type ShownPhoto } from "./PhotoGrid";
 import { fullName, shortName, type NameBook } from "@/lib/names";
 import { loadNames } from "@/lib/names-server";
@@ -62,13 +63,14 @@ export default async function Performa({ searchParams }: { searchParams: Promise
   const rows: Row[] = [];
   for (let page = 0; ; page++) {
     const { data, error } = await supabase.from("checklist_entries")
-      .select("check_date, key, done, done_by, done_at")
+      .select("check_date, key, done, done_by, done_at, value")
       .gte("check_date", from).lte("check_date", range.to).eq("done", true)
       .order("check_date").order("key").range(page * 1000, page * 1000 + 999);
     if (error) return <p className="empty">Data checklist belum bisa dibaca: {error.message}</p>;
     rows.push(...((data ?? []) as Row[]));
     if (!data || data.length < 1000) break;
   }
+  rows.push(...(await nextCekRows(supabase, range.to)));
   const sum = summarize(rows, { from, to: range.to, today, hourNow: anchor <= today ? hourNowJakarta() : 0 });
   const book = await loadNames(supabase);
   const person = q.staf ? sum.staff.find((s) => s.name === q.staf) : undefined;
@@ -149,6 +151,14 @@ function Overview({ sum, href, book }: { sum: ReturnType<typeof summarize>; href
         ))}
       </ul>
 
+      {sum.rejected.length > 0 && (
+        <>
+          <h3 className="perf-h">Prepare ditolak shift berikutnya</h3>
+          <p className="muted small">Dicentang sudah prepare, tapi shift berikutnya menandai tidak beres. Poinnya hangus dan item dihitung belum selesai.</p>
+          <RejectedList list={sum.rejected} book={book} showBy />
+        </>
+      )}
+
       <h3 className="perf-h">Per staff</h3>
       <ul className="perf-list">
         {sum.staff.map((s) => (
@@ -199,6 +209,7 @@ function Overview({ sum, href, book }: { sum: ReturnType<typeof summarize>; href
           <li><b>Terlewat</b>: ronde hourly yang tidak dicentang sama sekali setelah jamnya lewat. <b>Kurang</b>: hanya sebagian yang dicentang.</li>
           <li><b>Target pribadi</b>: poin semua item shift dibagi rata ke orang yang masuk shift itu, lalu tiap orang minimal {Math.round(OWN_SHARE * 100)}% dari bagiannya. Contoh: pagi 89 poin (opening 48 + prepare untuk shift 2 23 + 2 ronde × 9), 2 orang, target 36 poin per orang. Siapa yang masuk shift ditebak dari jam centangan; staff yang tidak mencentang sama sekali tidak terhitung.</li>
           <li><b>Target shift</b>: shift lulus kalau semua item checklist-nya dicentang. Pagi = opening + prepare untuk shift 2 + ronde sebelum 14.00. Sore = ganti shift + ronde dari 14.00 + closing. Mulai 14 Nov 2026 ronde hanya jam 10, 12, 14, 17, 20 (sebelumnya tiap jam 09–21). Hourly check tugas bar. Satu shift lulus atau gagal bersama; staff yang ikut shift itu ditebak dari jam centangannya (centang sebelum 12.00 = pagi, centang dari 15.00 = sore).</li>
+          <li><b>Cek prepare</b> (mulai 11 Des 2026): shift 2 mengecek prepare shift 1 saat ganti shift, shift pagi mengecek prepare shift malam kemarin saat opening. Item yang ditandai tidak dibuat, jumlah kurang, atau kualitas jelek: poinnya hangus untuk yang mencentang dan dihitung belum selesai untuk target shift-nya.</li>
           <li>Hari tanpa centangan sama sekali dianggap tutup dan tidak dihitung.</li>
         </ul>
       </details>
@@ -215,8 +226,27 @@ function StaffNumbers({ s, book }: { s: StaffStat; book: NameBook }) {
       <span><b>{s.rounds}</b> ronde hourly</span>
       <span className={s.shiftsPassed < s.shiftsJudged ? "bad" : ""}><b>{s.shiftsPassed}/{s.shiftsJudged}</b> shift lulus target</span>
       <span className={s.ownPassed < s.shiftsJudged ? "bad" : ""}><b>{s.ownPassed}/{s.shiftsJudged}</b> target pribadi</span>
+      {s.rejected.length > 0 && <span className="bad"><b>{s.rejected.length}</b> prepare ditolak shift berikutnya</span>}
       <Share s={s} book={book} />
     </div>
+  );
+}
+
+function RejectedList({ list, book, showBy }: { list: Rejected[]; book: NameBook; showBy?: boolean }) {
+  return (
+    <ul className="perf-rounds">
+      {[...list].reverse().map((r) => (
+        <li key={`${r.date}-${r.key}`}>
+          <Link href={`/checklist?date=${r.date}&lembar=${r.key.split(":")[0]}`}>{short(r.date)}</Link>
+          <span className="perf-tick-l">{r.label}</span>
+          <span className="perf-round-pills">
+            <span className="pill bad">{r.why}</span>
+            {showBy && <span className="pill">{shortName(book, r.by)}</span>}
+          </span>
+          <span className="muted small">dicek {shortName(book, r.checkedBy)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -274,6 +304,13 @@ async function StaffDetail({ stat, name: username, day, href, book }: {
         <h2 className="perf-name">{name}</h2>
         <StaffNumbers s={stat} book={book} />
       </section>
+
+      {stat.rejected.length > 0 && (
+        <>
+          <h3 className="perf-h">Prepare ditolak shift berikutnya</h3>
+          <RejectedList list={stat.rejected} book={book} />
+        </>
+      )}
 
       <h3 className="perf-h">Per hari</h3>
       <ul className="perf-days">

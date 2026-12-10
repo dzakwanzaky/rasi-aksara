@@ -255,6 +255,15 @@ main > .eyebrow:first-child, .wrap > nav + .eyebrow { margin-top: 14px; }
 .ck-extra .linkbtn { padding-block: 2px; }
 .ck-note { margin: 0 0 0 38px; }
 .ck-item .calc { margin-left: 38px; }
+.ck-cek { margin-left: 38px; display: grid; gap: 6px; }
+.ck-cek .calc { margin-left: 0; }
+.ck-cek ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ck-cek li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
+.ck-cek li.bad { border-color: var(--bad); background: var(--bad-soft); }
+.ck-cek-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; }
+.ck-cek-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.ck-cek-pick .chip[aria-pressed="true"]:not(:first-child) { background: var(--bad); border-color: var(--bad); color: #fff; }
+@media (max-width: 420px) { .ck-cek { margin-left: 0; } }
 .pre { white-space: pre-wrap; margin: 4px 0 0; }
 .ck-hours { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .ck-hours details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
