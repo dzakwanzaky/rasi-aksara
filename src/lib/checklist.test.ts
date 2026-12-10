@@ -61,11 +61,9 @@ describe("checklist keys", () => {
 });
 
 describe("prepare check", () => {
-  it("stores only problems and reads them back", async () => {
-    const { formatCek, parseCek, cekSource } = await import("./checklist");
-    expect(formatCek({ "prep-susu": "kurang", "prep-sirup": undefined })).toBe("prep-susu:kurang");
-    expect(parseCek("prep-susu:kurang;prep-x:aneh;")).toEqual({ "prep-susu": "kurang" });
-    expect(cekSource("opening:cek-kitchen", "2026-12-11")).toMatchObject({ date: "2026-12-10", keys: expect.arrayContaining(["closing:prep-sambal"]) });
-    expect(cekSource("handover:cek-bar", "2026-12-11")?.keys[0]).toBe("handover:prep-espresso");
+  it("is on the Ganti shift sheet from 11 Des 2026 and counts for the evening shift", () => {
+    const handover = SHEETS.find((s) => s.id === "handover")!;
+    expect(tickKeys(handover, 24, "2026-12-10")).not.toContain("handover:cek-bar");
+    expect(tickKeys(handover, 24, "2026-12-11")).toEqual(expect.arrayContaining(["handover:cek-bar", "handover:cek-kitchen"]));
   });
 });

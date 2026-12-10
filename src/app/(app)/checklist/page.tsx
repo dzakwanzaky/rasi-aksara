@@ -56,15 +56,6 @@ export default async function Checklist({ searchParams }: { searchParams: Promis
   );
   const next = shiftDay(date, 1);
 
-  // Prepare double check: opening judges last night's closing prepare, and tomorrow's opening judges tonight's.
-  const toEntries = (list: typeof rows | null) => Object.fromEntries(
-    (list ?? []).map((r) => [r.key as string, { done: r.done, done_by: r.done_by, done_at: r.done_at, value: r.value } as Entry]),
-  );
-  const [{ data: prevRows }, { data: nextRows }] = await Promise.all([
-    supabase.from("checklist_entries").select("key, done, done_by, done_at, value").eq("check_date", shiftDay(date, -1)).like("key", "closing:prep-%"),
-    supabase.from("checklist_entries").select("key, done, done_by, done_at, value").eq("check_date", next).like("key", "opening:cek-%"),
-  ]);
-
   // Photo proof for this day, with short-lived links to the private files.
   const { data: photoRows } = await supabase.from("checklist_photos")
     .select("id, key, path, taken_by, taken_at").eq("check_date", date).order("taken_at");
@@ -100,8 +91,6 @@ export default async function Checklist({ searchParams }: { searchParams: Promis
         hourNow={isToday ? now.hour : 24}
         me={accountLabel(session?.user.email)}
         initialEntries={entries}
-        prevEntries={toEntries(prevRows)}
-        nextEntries={toEntries(nextRows)}
         initialPhotos={photos}
         names={names}
         readOnly={!isToday}

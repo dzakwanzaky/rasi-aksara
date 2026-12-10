@@ -15,7 +15,7 @@ export type CheckItem = {
   /** First day the item is gone; that day and later don't show or count it, earlier days keep it. */
   until?: string;
   /** The incoming shift checks the outgoing shift's prepare for this side (see CEK_FROM). */
-  cekPrep?: { side: PrepSide; from: "handover" | "closing" };
+  cekPrep?: { side: PrepSide; from: "handover" };
 };
 
 /** Whether an item is on the checklist of `date` (every item when no date is given). */
@@ -74,70 +74,15 @@ export const PREP_KEYS: Record<PrepSide, string[]> = { bar: prepBar().map((i) =>
 export const PREP_TEXT: Record<string, string> = Object.fromEntries([...prepBar(), ...prepKitchen()].map((i) => [i.key, i.text]));
 
 /**
- * Double check (Zaky, 10 Des 2026): staff could tick prepare items they never did, so the incoming shift confirms
- * the outgoing shift's prepare (made, enough, good) in the field. Shift 2 checks shift 1's prepare at handover,
- * the morning shift checks last night's closing prepare at opening. Anything not OK is marked per item with a reason.
+ * Double check (Zaky, 10 Des 2026): staff could tick prepare items they never did, so shift 2 confirms shift 1's
+ * prepare in the field (made, enough, good) at handover. If it isn't OK, shift 2 doesn't tick until shift 1 fixes it,
+ * and shift 1 can't go home before the handover is confirmed.
  */
 export const CEK_FROM = "2026-12-11";
-export const PREP_PROBLEMS = [
-  { id: "kosong", label: "Tidak dibuat" },
-  { id: "kurang", label: "Jumlah kurang" },
-  { id: "jelek", label: "Kualitas jelek" },
-] as const;
-export type PrepProblem = (typeof PREP_PROBLEMS)[number]["id"];
-export const problemLabel = (id: string) => PREP_PROBLEMS.find((p) => p.id === id)?.label ?? id;
-
-/** A check's value lists only the prepare items that were not OK: "prep-susu:kurang;prep-sirup:kosong". */
-export function parseCek(value: string | null | undefined): Record<string, PrepProblem> {
-  const out: Record<string, PrepProblem> = {};
-  for (const part of String(value ?? "").split(";")) {
-    const [key, why] = part.split(":");
-    if (key && PREP_PROBLEMS.some((p) => p.id === why)) out[key] = why as PrepProblem;
-  }
-  return out;
-}
-export const formatCek = (problems: Record<string, PrepProblem | undefined>) =>
-  Object.entries(problems).filter(([, v]) => v).map(([k, v]) => `${k}:${v}`).join(";");
-
-const addDay = (date: string, days: number) => {
-  const d = new Date(date + "T00:00:00Z");
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
-const cekItem = (sheet: "opening" | "handover", side: PrepSide, time?: string): CheckItem => {
-  const from = sheet === "opening" ? "closing" : "handover";
-  const who = sheet === "opening" ? "shift malam kemarin" : "shift 1";
-  return {
-    key: `cek-${side}`, points: 2, time, since: CEK_FROM, cekPrep: { side, from },
-    text: `Cek prepare ${side} dari ${who}: sudah dibuat, jumlahnya cukup, kualitasnya bagus`,
-  };
-};
-
-/** The day and keys of the prepare a check on `date` judges, e.g. opening:cek-bar → yesterday's closing:prep-*. */
-export function cekSource(cekKey: string, date: string): { date: string; keys: string[] } | null {
-  const m = /^(opening|handover):cek-(bar|kitchen)$/.exec(cekKey);
-  if (!m) return null;
-  const side = m[2] as PrepSide;
-  return m[1] === "opening"
-    ? { date: addDay(date, -1), keys: PREP_KEYS[side].map((k) => itemKey("closing", k)) }
-    : { date, keys: PREP_KEYS[side].map((k) => itemKey("handover", k)) };
-}
-
-/**
- * Prepare ticks the next shift found not OK, keyed "date|key" (the prepare's own day and key).
- * Only checks that were ticked count: the tick is the checker's paraf.
- */
-export function rejectedPrep(rows: { check_date: string; key: string; done: boolean; value?: string | null }[]) {
-  const out = new Map<string, PrepProblem>();
-  for (const r of rows) {
-    if (!r.done) continue;
-    const src = cekSource(r.key, r.check_date);
-    if (!src) continue;
-    const sheet = src.keys[0].split(":")[0];
-    for (const [k, why] of Object.entries(parseCek(r.value))) out.set(`${src.date}|${sheet}:${k}`, why);
-  }
-  return out;
-}
+const cekItem = (side: PrepSide): CheckItem => ({
+  key: `cek-${side}`, points: 2, since: CEK_FROM, cekPrep: { side, from: "handover" },
+  text: `Shift 2 cek prepare ${side} dari shift 1: sudah dibuat, jumlahnya cukup, kualitasnya bagus`,
+});
 
 export const SHEETS: Sheet[] = [
   {
@@ -183,11 +128,6 @@ export const SHEETS: Sheet[] = [
           { key: "prep", points: 3, time: "07.15", text: "Prep bahan yang perlu disiapkan sebelum buka" },
           { key: "upsell", time: "07.15", text: "Cek stok snack & donat/pudding (upsell items)" },
         ],
-      },
-      {
-        title: "Cek prepare dari shift malam",
-        hint: "Yang cek sebaiknya bukan orang yang prepare. Kalau ada yang tidak beres, tandai per item. Yang tidak ditandai dianggap OK.",
-        items: [cekItem("opening", "bar", "07.15"), cekItem("opening", "kitchen", "07.15")],
       },
       {
         title: "Setup kasir",
@@ -266,8 +206,8 @@ export const SHEETS: Sheet[] = [
       },
       {
         title: "Shift 2 cek prepare dari Shift 1",
-        hint: "Dikerjakan shift 2, masuk poin shift sore. Kalau ada yang tidak beres, tandai per item dan sampaikan ke shift 1 sebelum pulang.",
-        items: [cekItem("handover", "bar"), cekItem("handover", "kitchen")],
+        hint: "Cek langsung di bar dan kitchen. Kalau ada yang belum dibuat, kurang, atau kualitasnya jelek, JANGAN dicentang: minta shift 1 benerin dulu, baru centang. Shift 1 belum boleh pulang sebelum ini dicentang.",
+        items: [cekItem("bar"), cekItem("kitchen")],
       },
       {
         title: "Shift 1 menyampaikan",

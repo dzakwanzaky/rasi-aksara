@@ -5,9 +5,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { Camera } from "./Camera";
 import { createClient } from "@/lib/supabase/client";
 import {
-  PREP_PROBLEMS, PREP_TEXT, SHEETS, cekSource, formatCek, hoursFor, hourlyKey, itemOn, itemKey, itemNoteKey, noteKey, parseCek,
-  problemLabel, readAmount, rejectedPrep, rupiah, tickKeys,
-  type CheckItem, type PrepProblem, type Entry, type Section, type Sheet, type SheetId,
+  PREP_KEYS, PREP_TEXT, SHEETS, hoursFor, hourlyKey, itemOn, itemKey, itemNoteKey, noteKey, readAmount, rupiah, tickKeys,
+  type CheckItem, type PrepSide, type Entry, type Section, type Sheet, type SheetId,
 } from "@/lib/checklist";
 import { shortName, type NameBook } from "@/lib/names";
 
@@ -33,8 +32,6 @@ const clock = (iso: string | null | undefined) =>
 export function ChecklistFlow(props: {
   date: string; initialSheet: SheetId; hourNow: number; me: string; initialEntries: Entries; readOnly: boolean;
   initialPhotos: Photos; names: NameBook;
-  /** Yesterday's closing prepare and tomorrow's opening checks, for the prepare double check. */
-  prevEntries: Entries; nextEntries: Entries;
 }) {
   const { date, hourNow, me, readOnly } = props;
   const supabase = useMemo(() => createClient(), []);
@@ -189,15 +186,6 @@ export function ChecklistFlow(props: {
 
   const field = { entries, type, typing };
 
-  // Which prepare ticks the next shift marked as not OK: today's handover checks and tomorrow's opening checks.
-  const rejected = useMemo(() => {
-    const next = new Date(date + "T00:00:00Z");
-    next.setUTCDate(next.getUTCDate() + 1);
-    const asRows = (list: Entries, day: string) =>
-      Object.entries(list).map(([key, e]) => ({ check_date: day, key, done: !!e.done, value: e.value }));
-    return rejectedPrep([...asRows(entries, date), ...asRows(props.nextEntries, next.toISOString().slice(0, 10))]);
-  }, [entries, props.nextEntries, date]);
-
   return (
     <NamesCtx.Provider value={props.names}>
     <PhotoCtx.Provider value={photoApi}>
@@ -261,18 +249,7 @@ export function ChecklistFlow(props: {
                     <p className="calc">Token saat opening: <b>{entries[itemKey("opening", "token")]?.value} kWh</b></p>
                   )}
                   {sheet.id === "closing" && i.key === "cash" && <Selisih entries={entries} />}
-                  {i.cekPrep && (
-                    <CekPrep
-                      k={itemKey(sheet.id, i.key)} date={date} entries={entries} readOnly={readOnly}
-                      source={i.cekPrep.from === "closing" ? props.prevEntries : entries}
-                      set={(v) => change({ [itemKey(sheet.id, i.key)]: { value: v } }, 150)}
-                    />
-                  )}
-                  {rejected.has(`${date}|${itemKey(sheet.id, i.key)}`) && (
-                    <p className="calc warn">
-                      Ditolak shift berikutnya: <b>{problemLabel(rejected.get(`${date}|${itemKey(sheet.id, i.key)}`)!)}</b>
-                    </p>
-                  )}
+                  {i.cekPrep && <CekPrep side={i.cekPrep.side} entries={entries} />}
                 </Item>
               ))}
             </ul>
@@ -452,47 +429,21 @@ function Hourly({ section, entries, hourNow, date, tick, readOnly }: {
   );
 }
 
-/** The incoming shift's verdict on each prepare item of the outgoing shift. Only problems are stored; the rest is OK. */
-function CekPrep({ k, date, entries, source, readOnly, set }: {
-  k: string; date: string; entries: Entries; source: Entries; readOnly: boolean; set: (value: string) => void;
-}) {
+/** What shift 1 ticked as prepared, so shift 2 knows what to look for and whom to ask. */
+function CekPrep({ side, entries }: { side: PrepSide; entries: Entries }) {
   const name = useName();
-  const src = cekSource(k, date);
-  if (!src) return null;
-  const problems = parseCek(entries[k]?.value);
-  const checker = entries[k]?.done ? entries[k]?.done_by : null;
-  const preppers = new Set(src.keys.map((p) => source[p]?.done && source[p]?.done_by).filter(Boolean));
-  const pickFor = (item: string, why?: PrepProblem) => set(formatCek({ ...problems, [item]: why }));
   return (
-    <div className="ck-cek">
-      <p className="muted small">Tandai hanya yang tidak beres. Yang dibiarkan <b>OK</b> berarti sudah dibuat, jumlahnya cukup, dan kualitasnya bagus.</p>
-      <ul>
-        {src.keys.map((p) => {
-          const item = p.split(":")[1];
-          const e = source[p];
-          const why = problems[item];
-          return (
-            <li key={p} className={why ? "bad" : ""}>
-              <div className="ck-cek-head">
-                <b>{PREP_TEXT[item] ?? item}</b>
-                <span className="muted small">{e?.done ? `✓ ${name(e.done_by)} · ${clock(e.done_at)}` : "Tidak dicentang"}</span>
-              </div>
-              <div className="ck-cek-pick" role="group" aria-label={`Hasil cek ${PREP_TEXT[item] ?? item}`}>
-                <button type="button" className="chip" aria-pressed={!why} disabled={readOnly} onClick={() => pickFor(item, undefined)}>OK</button>
-                {PREP_PROBLEMS.map((x) => (
-                  <button key={x.id} type="button" className="chip" aria-pressed={why === x.id} disabled={readOnly} onClick={() => pickFor(item, x.id)}>
-                    {x.label}
-                  </button>
-                ))}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {checker && preppers.has(checker) && (
-        <p className="calc warn">Yang cek sama dengan yang prepare. Sebaiknya dicek orang lain.</p>
-      )}
-    </div>
+    <ul className="ck-cek">
+      {PREP_KEYS[side].map((item) => {
+        const e = entries[itemKey("handover", item)];
+        return (
+          <li key={item}>
+            <span>{PREP_TEXT[item] ?? item}</span>
+            <span className={`small ${e?.done ? "muted" : "warn"}`}>{e?.done ? `✓ ${name(e.done_by)} · ${clock(e.done_at)}` : "Belum dicentang shift 1"}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

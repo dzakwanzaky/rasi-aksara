@@ -1,7 +1,7 @@
 // Checklist performance per staff for the owner's dashboard (/performa, Zaky 18 Okt 2026).
 // Everything is worked out from checklist_entries: who ticked (done_by) and when (done_at).
 
-import { HOURLY_HOURS, SHEETS, hourlyKey, hoursFor, itemKey, itemOn, problemLabel, rejectedPrep, tickKeys, type SheetId } from "./checklist";
+import { HOURLY_HOURS, SHEETS, hourlyKey, hoursFor, itemKey, itemOn, tickKeys, type SheetId } from "./checklist";
 
 export type Period = "hari" | "minggu" | "bulan";
 export const PERIODS: { id: Period; label: string }[] = [
@@ -81,11 +81,7 @@ export const itemInfo = (key: string) => INFO.get(key);
 const DAILY = [...INFO.entries()].filter(([, v]) => v.hour == null);
 const dailyKeys = (date: string) => DAILY.filter(([, v]) => itemOn(v, date)).map(([k]) => k);
 
-/** `value` carries the next shift's verdict on cek-* items; rows of the day after `to` are needed to judge closing prepare. */
-export type Row = { check_date: string; key: string; done: boolean; done_by: string | null; done_at: string | null; value?: string | null };
-
-/** A prepare tick the next shift found not OK: it earns no points and counts as not done (Zaky, 10 Des 2026). */
-export type Rejected = { date: string; key: string; label: string; by: string; why: string; checkedBy: string };
+export type Row = { check_date: string; key: string; done: boolean; done_by: string | null; done_at: string | null };
 
 export type Tick = { date: string; key: string; label: string; at: number; due: number; late: boolean; points: number };
 
@@ -109,8 +105,6 @@ export type StaffStat = {
   shiftsPassed: number;
   /** Finished shifts where their own points reached their personal target. */
   ownPassed: number;
-  /** Their prepare ticks the next shift rejected. */
-  rejected: Rejected[];
 };
 
 /** Each person must earn at least this share of an even split of the shift's points (Zaky, 18 Okt 2026). */
@@ -161,7 +155,6 @@ export type Summary = {
   activeDays: string[];
   staff: StaffStat[];
   shifts: ShiftCheck[];
-  rejected: Rejected[];
 };
 
 /**
@@ -174,14 +167,9 @@ export function summarize(rows: Row[], opts: { from: string; to: string; today: 
   const staff = new Map<string, StaffStat>();
   const stat = (name: string) => {
     let s = staff.get(name);
-    if (!s) staff.set(name, (s = { name, ticks: 0, points: 0, late: 0, rounds: 0, missed: 0, partial: 0, days: [], list: [], share: { own: 0, total: 0, fair: 0, peers: [] }, shiftsJudged: 0, shiftsPassed: 0, ownPassed: 0, rejected: [] }));
+    if (!s) staff.set(name, (s = { name, ticks: 0, points: 0, late: 0, rounds: 0, missed: 0, partial: 0, days: [], list: [], share: { own: 0, total: 0, fair: 0, peers: [] }, shiftsJudged: 0, shiftsPassed: 0, ownPassed: 0 }));
     return s;
   };
-  const rejected = rejectedPrep(rows);
-  // Who checked each rejected prepare: the paraf on the check that rejected it.
-  const verdictBy = new Map<string, string>();
-  for (const r of rows) for (const k of rejectedPrep([r]).keys()) verdictBy.set(k, r.done_by || "?");
-  const isRejected = (date: string, key: string) => rejected.has(`${date}|${key}`);
   const byDate = new Map<string, Map<string, Row>>();
   for (const r of rows) {
     if (r.check_date < opts.from || r.check_date > opts.to) continue;
@@ -189,22 +177,12 @@ export function summarize(rows: Row[], opts: { from: string; to: string; today: 
     byDate.get(r.check_date)!.set(r.key, r);
   }
 
-  const sum: Summary = { ticks: 0, late: 0, roundsJudged: 0, roundsFull: 0, partial: [], missed: [], skipped: 0, activeDays: [], staff: [], shifts: [], rejected: [] };
+  const sum: Summary = { ticks: 0, late: 0, roundsJudged: 0, roundsFull: 0, partial: [], missed: [], skipped: 0, activeDays: [], staff: [], shifts: [] };
   for (const date of datesBetween(opts.from, opts.to)) {
     const day = byDate.get(date);
-    const ticked = [...(day?.values() ?? [])].filter((r) => r.done && r.done_at && itemInfo(r.key));
-    if (!ticked.length) continue;
+    const done = [...(day?.values() ?? [])].filter((r) => r.done && r.done_at && itemInfo(r.key));
+    if (!done.length) continue;
     sum.activeDays.push(date);
-    const done = ticked.filter((r) => !isRejected(date, r.key));
-    for (const r of ticked) {
-      if (!isRejected(date, r.key)) continue;
-      const rej: Rejected = {
-        date, key: r.key, label: itemInfo(r.key)!.label, by: r.done_by || "?",
-        why: problemLabel(rejected.get(`${date}|${r.key}`)!), checkedBy: verdictBy.get(`${date}|${r.key}`) || "?",
-      };
-      sum.rejected.push(rej);
-      stat(rej.by).rejected.push(rej);
-    }
 
     // Ticks, and each person's first and last tick of the day.
     const span = new Map<string, { first: number; last: number }>();
@@ -281,13 +259,12 @@ export function summarize(rows: Row[], opts: { from: string; to: string; today: 
     for (const morning of [true, false]) {
       const keys = shiftKeys(morning, date);
       const people = crew.get(morning) ?? [];
-      const doneKeys = keys.filter((k) => day?.get(k)?.done && !isRejected(date, k));
+      const doneKeys = keys.filter((k) => day?.get(k)?.done);
       if (!people.length && !doneKeys.length) continue;
       const over = date < opts.today || opts.hourNow >= (morning ? 15 : 23);
       const rounds = hoursFor(date).filter((h) => (morning ? h < 14 : h >= 14) && (!isToday || h < opts.hourNow));
       const missedRounds = rounds.filter((h) => !roundKeys([h]).some((k) => day?.get(k)?.done));
-      const open = keys.filter((k) => !doneKeys.includes(k) && itemInfo(k)?.hour == null)
-        .map((k) => itemInfo(k)!.label + (isRejected(date, k) ? ` (ditolak: ${problemLabel(rejected.get(`${date}|${k}`)!)})` : ""));
+      const open = keys.filter((k) => !day?.get(k)?.done && itemInfo(k)?.hour == null).map((k) => itemInfo(k)!.label);
       const passed = over ? doneKeys.length === keys.length : null;
       // Personal target: at least OWN_SHARE of an even split of everything the shift can earn.
       const possible = keys.reduce((n, k) => n + itemInfo(k)!.points, 0);
