@@ -59,3 +59,11 @@ describe("checklist keys", () => {
     expect(after).toContain("handover:token");
   });
 });
+
+describe("prepare check", () => {
+  it("is on the Ganti shift sheet from 11 Des 2026 and counts for the evening shift", () => {
+    const handover = SHEETS.find((s) => s.id === "handover")!;
+    expect(tickKeys(handover, 24, "2026-12-10")).not.toContain("handover:cek-bar");
+    expect(tickKeys(handover, 24, "2026-12-11")).toEqual(expect.arrayContaining(["handover:cek-bar", "handover:cek-kitchen"]));
+  });
+});

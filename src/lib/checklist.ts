@@ -14,6 +14,8 @@ export type CheckItem = {
   since?: string;
   /** First day the item is gone; that day and later don't show or count it, earlier days keep it. */
   until?: string;
+  /** The incoming shift checks the outgoing shift's prepare for this side (see CEK_FROM). */
+  cekPrep?: { side: PrepSide; from: "handover" };
 };
 
 /** Whether an item is on the checklist of `date` (every item when no date is given). */
@@ -65,6 +67,22 @@ const prepKitchen = (time?: string): CheckItem[] => [
   { key: "prep-geprek", points: 2, time, since: PREP_FROM, text: "Marinasi ayam geprek" },
   { key: "prep-ayam-kwetiau", points: 2, time, since: PREP_FROM, text: "Ayam kwetiau" },
 ];
+
+export type PrepSide = "bar" | "kitchen";
+/** Prepare item keys per side, the same on the Ganti shift and Closing sheets. */
+export const PREP_KEYS: Record<PrepSide, string[]> = { bar: prepBar().map((i) => i.key), kitchen: prepKitchen().map((i) => i.key) };
+export const PREP_TEXT: Record<string, string> = Object.fromEntries([...prepBar(), ...prepKitchen()].map((i) => [i.key, i.text]));
+
+/**
+ * Double check (Zaky, 10 Des 2026): staff could tick prepare items they never did, so shift 2 confirms shift 1's
+ * prepare in the field (made, enough, good) at handover. If it isn't OK, shift 2 doesn't tick until shift 1 fixes it,
+ * and shift 1 can't go home before the handover is confirmed.
+ */
+export const CEK_FROM = "2026-12-11";
+const cekItem = (side: PrepSide): CheckItem => ({
+  key: `cek-${side}`, points: 2, since: CEK_FROM, cekPrep: { side, from: "handover" },
+  text: `Shift 2 cek prepare ${side} dari shift 1: sudah dibuat, jumlahnya cukup, kualitasnya bagus`,
+});
 
 export const SHEETS: Sheet[] = [
   {
@@ -185,6 +203,11 @@ export const SHEETS: Sheet[] = [
           { key: "cek-area", points: 2, text: "Shift 2 cek kebersihan area bar, kitchen, floor, mushola, kamar mandi" },
           { key: "lapor-bersih", until: TRIM_FROM, text: "Shift 2 laporkan kondisi kebersihan ke Shift 1 (ada masalah? sampaikan)" },
         ],
+      },
+      {
+        title: "Shift 2 cek prepare dari Shift 1",
+        hint: "Cek langsung di bar dan kitchen. Kalau ada yang belum dibuat, kurang, atau kualitasnya jelek, JANGAN dicentang: minta shift 1 benerin dulu, baru centang. Shift 1 belum boleh pulang sebelum ini dicentang.",
+        items: [cekItem("bar"), cekItem("kitchen")],
       },
       {
         title: "Shift 1 menyampaikan",

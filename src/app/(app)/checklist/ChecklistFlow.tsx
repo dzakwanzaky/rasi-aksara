@@ -5,8 +5,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { Camera } from "./Camera";
 import { createClient } from "@/lib/supabase/client";
 import {
-  SHEETS, hoursFor, hourlyKey, itemOn, itemKey, itemNoteKey, noteKey, readAmount, rupiah, tickKeys,
-  type CheckItem, type Entry, type Section, type Sheet, type SheetId,
+  PREP_KEYS, PREP_TEXT, SHEETS, hoursFor, hourlyKey, itemOn, itemKey, itemNoteKey, noteKey, readAmount, rupiah, tickKeys,
+  type CheckItem, type PrepSide, type Entry, type Section, type Sheet, type SheetId,
 } from "@/lib/checklist";
 import { shortName, type NameBook } from "@/lib/names";
 
@@ -249,6 +249,7 @@ export function ChecklistFlow(props: {
                     <p className="calc">Token saat opening: <b>{entries[itemKey("opening", "token")]?.value} kWh</b></p>
                   )}
                   {sheet.id === "closing" && i.key === "cash" && <Selisih entries={entries} />}
+                  {i.cekPrep && <CekPrep side={i.cekPrep.side} entries={entries} />}
                 </Item>
               ))}
             </ul>
@@ -421,6 +422,24 @@ function Hourly({ section, entries, hourNow, date, tick, readOnly }: {
                 })}
               </ul>
             </details>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** What shift 1 ticked as prepared, so shift 2 knows what to look for and whom to ask. */
+function CekPrep({ side, entries }: { side: PrepSide; entries: Entries }) {
+  const name = useName();
+  return (
+    <ul className="ck-cek">
+      {PREP_KEYS[side].map((item) => {
+        const e = entries[itemKey("handover", item)];
+        return (
+          <li key={item}>
+            <span>{PREP_TEXT[item] ?? item}</span>
+            <span className={`small ${e?.done ? "muted" : "warn"}`}>{e?.done ? `✓ ${name(e.done_by)} · ${clock(e.done_at)}` : "Belum dicentang shift 1"}</span>
           </li>
         );
       })}
