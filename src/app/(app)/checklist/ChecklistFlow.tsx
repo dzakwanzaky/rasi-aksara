@@ -32,6 +32,8 @@ const clock = (iso: string | null | undefined) =>
 export function ChecklistFlow(props: {
   date: string; initialSheet: SheetId; hourNow: number; me: string; initialEntries: Entries; readOnly: boolean;
   initialPhotos: Photos; names: NameBook;
+  /** Yesterday's closing prepare ticks, for the morning check. */
+  prevEntries: Entries;
 }) {
   const { date, hourNow, me, readOnly } = props;
   const supabase = useMemo(() => createClient(), []);
@@ -249,7 +251,9 @@ export function ChecklistFlow(props: {
                     <p className="calc">Token saat opening: <b>{entries[itemKey("opening", "token")]?.value} kWh</b></p>
                   )}
                   {sheet.id === "closing" && i.key === "cash" && <Selisih entries={entries} />}
-                  {i.cekPrep && <CekPrep side={i.cekPrep.side} entries={entries} />}
+                  {i.cekPrep && (
+                    <CekPrep side={i.cekPrep.side} sheet={i.cekPrep.from} entries={i.cekPrep.from === "closing" ? props.prevEntries : entries} />
+                  )}
                 </Item>
               ))}
             </ul>
@@ -429,17 +433,17 @@ function Hourly({ section, entries, hourNow, date, tick, readOnly }: {
   );
 }
 
-/** What shift 1 ticked as prepared, so shift 2 knows what to look for and whom to ask. */
-function CekPrep({ side, entries }: { side: PrepSide; entries: Entries }) {
+/** What the previous shift ticked as prepared, so the next shift knows what to look for and whom to ask. */
+function CekPrep({ side, sheet, entries }: { side: PrepSide; sheet: "handover" | "closing"; entries: Entries }) {
   const name = useName();
   return (
     <ul className="ck-cek">
       {PREP_KEYS[side].map((item) => {
-        const e = entries[itemKey("handover", item)];
+        const e = entries[itemKey(sheet, item)];
         return (
           <li key={item}>
             <span>{PREP_TEXT[item] ?? item}</span>
-            <span className={`small ${e?.done ? "muted" : "warn"}`}>{e?.done ? `✓ ${name(e.done_by)} · ${clock(e.done_at)}` : "Belum dicentang shift 1"}</span>
+            <span className={`small ${e?.done ? "muted" : "warn"}`}>{e?.done ? `✓ ${name(e.done_by)} · ${clock(e.done_at)}` : sheet === "handover" ? "Belum dicentang shift 1" : "Tidak dicentang shift malam"}</span>
           </li>
         );
       })}

@@ -55,6 +55,12 @@ export default async function Checklist({ searchParams }: { searchParams: Promis
     (rows ?? []).map((r) => [r.key as string, { done: r.done, done_by: r.done_by, done_at: r.done_at, value: r.value } as Entry]),
   );
   const next = shiftDay(date, 1);
+  // Opening's prepare check shows what last night's closing ticked as prepared.
+  const { data: prevRows } = await supabase.from("checklist_entries")
+    .select("key, done, done_by, done_at, value").eq("check_date", shiftDay(date, -1)).like("key", "closing:prep-%");
+  const prevEntries: Record<string, Entry> = Object.fromEntries(
+    (prevRows ?? []).map((r) => [r.key as string, { done: r.done, done_by: r.done_by, done_at: r.done_at, value: r.value } as Entry]),
+  );
 
   // Photo proof for this day, with short-lived links to the private files.
   const { data: photoRows } = await supabase.from("checklist_photos")
@@ -91,6 +97,7 @@ export default async function Checklist({ searchParams }: { searchParams: Promis
         hourNow={isToday ? now.hour : 24}
         me={accountLabel(session?.user.email)}
         initialEntries={entries}
+        prevEntries={prevEntries}
         initialPhotos={photos}
         names={names}
         readOnly={!isToday}
