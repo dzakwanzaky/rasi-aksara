@@ -15,7 +15,7 @@ export type CheckItem = {
   /** First day the item is gone; that day and later don't show or count it, earlier days keep it. */
   until?: string;
   /** The incoming shift checks the outgoing shift's prepare for this side (see CEK_FROM). */
-  cekPrep?: { side: PrepSide; from: "handover" };
+  cekPrep?: { side: PrepSide; from: "handover" | "closing" };
 };
 
 /** Whether an item is on the checklist of `date` (every item when no date is given). */
@@ -83,6 +83,15 @@ const cekItem = (side: PrepSide): CheckItem => ({
   key: `cek-${side}`, points: 2, since: CEK_FROM, cekPrep: { side, from: "handover" },
   text: `Shift 2 cek prepare ${side} dari shift 1: sudah dibuat, jumlahnya cukup, kualitasnya bagus`,
 });
+/**
+ * The morning shift checks last night's closing prepare (Zaky, 11 Des 2026). The night shift has gone home and
+ * can't fix it, so the morning shift writes what is wrong in the item's note and still ticks.
+ */
+export const CEK_PAGI_FROM = "2026-12-12";
+const cekPagi = (side: PrepSide): CheckItem => ({
+  key: `cek-${side}`, points: 2, time: "07.15", since: CEK_PAGI_FROM, cekPrep: { side, from: "closing" },
+  text: `Cek prepare ${side} dari shift malam: sudah dibuat, jumlahnya cukup, kualitasnya bagus`,
+});
 
 export const SHEETS: Sheet[] = [
   {
@@ -128,6 +137,11 @@ export const SHEETS: Sheet[] = [
           { key: "prep", points: 3, time: "07.15", text: "Prep bahan yang perlu disiapkan sebelum buka" },
           { key: "upsell", time: "07.15", text: "Cek stok snack & donat/pudding (upsell items)" },
         ],
+      },
+      {
+        title: "Cek prepare dari shift malam",
+        hint: "Cek langsung di bar dan kitchen. Kalau ada yang belum dibuat, kurang, atau kualitasnya jelek, tulis di + Catatan item mana dan kenapa, lalu tetap centang.",
+        items: [cekPagi("bar"), cekPagi("kitchen")],
       },
       {
         title: "Setup kasir",

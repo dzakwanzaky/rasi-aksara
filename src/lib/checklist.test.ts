@@ -66,4 +66,9 @@ describe("prepare check", () => {
     expect(tickKeys(handover, 24, "2026-12-10")).not.toContain("handover:cek-bar");
     expect(tickKeys(handover, 24, "2026-12-11")).toEqual(expect.arrayContaining(["handover:cek-bar", "handover:cek-kitchen"]));
   });
+  it("adds the morning check of last night's prepare to Opening from 12 Des 2026", () => {
+    const opening = SHEETS.find((s) => s.id === "opening")!;
+    expect(tickKeys(opening, 24, "2026-12-11")).not.toContain("opening:cek-bar");
+    expect(tickKeys(opening, 24, "2026-12-12")).toEqual(expect.arrayContaining(["opening:cek-bar", "opening:cek-kitchen"]));
+  });
 });
