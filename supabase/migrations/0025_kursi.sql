@@ -114,11 +114,11 @@ begin
   insert into seat_zones (name, cols, rows, sort) values ('Outdoor Depan', 8, 2, 3) returning id into zd;
   insert into seat_zones (name, cols, rows, sort) values ('Outdoor Belakang', 6, 1, 4) returning id into zb;
   insert into seat_tables (zone_id, label, shape, seats, x, y, w, h) values
-    (zi, 'Sofa 1', 'sofa', 2, 1, 1, 2, 1),
-    (zi, 'Sofa 2', 'sofa', 2, 1, 2, 2, 1),
-    (zi, 'Sofa 3', 'sofa', 2, 1, 3, 2, 1),
-    (zi, 'Meja Besar', 'kotak', 4, 4, 1, 2, 2),
-    (zi, 'Meja 2', 'kotak', 2, 4, 3, 2, 1),
+    (zi, 'Meja 1', 'sofa', 2, 1, 1, 2, 1),
+    (zi, 'Meja 2', 'sofa', 2, 1, 2, 2, 1),
+    (zi, 'Meja 3', 'sofa', 2, 1, 3, 2, 1),
+    (zi, 'Meja 4', 'kotak', 4, 4, 1, 2, 2),
+    (zi, 'Meja 5', 'kotak', 2, 4, 3, 2, 1),
     (zt, 'Kursi Teras', 'bar', 3, 1, 1, 3, 2),
     (zt, 'Meja Teras', 'kotak', 4, 5, 1, 2, 2),
     (zd, 'Depan 1', 'kotak', 6, 1, 1, 2, 1),
