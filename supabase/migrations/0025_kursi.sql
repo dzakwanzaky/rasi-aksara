@@ -103,22 +103,33 @@ grant execute on function kursi_kosongkan_semua() to authenticated;
 grant execute on function kursi_set_buka(boolean) to authenticated;
 grant execute on function kursi_publik() to anon, authenticated;
 
--- Denah contoh supaya halaman tidak kosong. Ubah di app (Kursi > Atur denah) sesuai denah asli.
+-- Denah awal dari sketsa Zaky (13 Des 2026): Indoor, Teras, Outdoor Depan, Outdoor Belakang.
+-- Angka di sketsa (2, 4) dibaca sebagai bangku untuk 2/4 orang. Ubah di app (Meja > Atur denah) kalau ada yang kurang pas.
 do $$
-declare z1 int; z2 int;
+declare zi int; zt int; zd int; zb int;
 begin
   if exists (select 1 from seat_zones) then return; end if;
-  insert into seat_zones (name, cols, rows, sort) values ('Indoor', 6, 4, 1) returning id into z1;
-  insert into seat_zones (name, cols, rows, sort) values ('Teras', 6, 2, 2) returning id into z2;
+  insert into seat_zones (name, cols, rows, sort) values ('Indoor', 6, 3, 1) returning id into zi;
+  insert into seat_zones (name, cols, rows, sort) values ('Teras', 6, 2, 2) returning id into zt;
+  insert into seat_zones (name, cols, rows, sort) values ('Outdoor Depan', 8, 2, 3) returning id into zd;
+  insert into seat_zones (name, cols, rows, sort) values ('Outdoor Belakang', 6, 1, 4) returning id into zb;
   insert into seat_tables (zone_id, label, shape, seats, x, y, w, h) values
-    (z1, 'Kasir', 'penanda', 0, 5, 1, 2, 1),
-    (z1, 'Meja 1', 'kotak', 2, 1, 1, 1, 1),
-    (z1, 'Meja 2', 'kotak', 2, 2, 1, 1, 1),
-    (z1, 'Meja 3', 'kotak', 4, 1, 3, 2, 1),
-    (z1, 'Meja 4', 'bulat', 4, 4, 3, 1, 1),
-    (z1, 'Sofa', 'sofa', 4, 6, 3, 1, 2),
-    (z1, 'Bar', 'bar', 4, 1, 4, 3, 1),
-    (z2, 'Teras 1', 'kotak', 4, 1, 1, 2, 1),
-    (z2, 'Teras 2', 'kotak', 4, 4, 1, 2, 1),
-    (z2, 'Pintu', 'penanda', 0, 3, 2, 2, 1);
+    (zi, 'Sofa 1', 'sofa', 2, 1, 1, 2, 1),
+    (zi, 'Sofa 2', 'sofa', 2, 1, 2, 2, 1),
+    (zi, 'Sofa 3', 'sofa', 2, 1, 3, 2, 1),
+    (zi, 'Meja Besar', 'kotak', 4, 4, 1, 2, 2),
+    (zi, 'Meja 2', 'kotak', 2, 4, 3, 2, 1),
+    (zt, 'Kursi Teras', 'bar', 3, 1, 1, 3, 2),
+    (zt, 'Meja Teras', 'kotak', 4, 5, 1, 2, 2),
+    (zd, 'Depan 1', 'kotak', 6, 1, 1, 2, 1),
+    (zd, 'Depan 2', 'kotak', 3, 3, 1, 2, 1),
+    (zd, 'Depan 3', 'kotak', 3, 5, 1, 2, 1),
+    (zd, 'Depan 4', 'kotak', 6, 1, 2, 2, 1),
+    (zd, 'Depan 5', 'kotak', 3, 3, 2, 2, 1),
+    (zd, 'Depan 6', 'kotak', 3, 5, 2, 2, 1),
+    (zd, 'Depan 7', 'kotak', 2, 7, 1, 2, 1),
+    (zd, 'Depan 8', 'kotak', 2, 7, 2, 2, 1),
+    (zb, 'Belakang 1', 'kotak', 4, 1, 1, 2, 1),
+    (zb, 'Belakang 2', 'kotak', 2, 3, 1, 2, 1),
+    (zb, 'Belakang 3', 'kotak', 2, 5, 1, 2, 1);
 end $$;
