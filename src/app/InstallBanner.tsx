@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+
+/** Pages for guests (e.g. the public seat map /kursi): never offer the staff app there. */
+const isGuestPage = (path: string) => path.startsWith("/kursi");
 
 // Asks to install the app as soon as the web is opened (Zaky, 13 Nov 2026). Android/Chrome gets a real
 // "Pasang" button (the browser's own install prompt). iPhone has no such prompt, so it shows the
@@ -27,9 +31,10 @@ function snoozed(): boolean {
 export function InstallBanner() {
   const [mode, setMode] = useState<"none" | "android" | "ios">("none");
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
+  const guest = isGuestPage(usePathname() ?? "");
 
   useEffect(() => {
-    if (standalone()) return;
+    if (guest || standalone()) return;
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
     const onPrompt = (e: Event) => {
       e.preventDefault();
@@ -44,7 +49,7 @@ export function InstallBanner() {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, []);
+  }, [guest]);
 
   function later() {
     try { localStorage.setItem(KEY, String(Date.now())); } catch {}
@@ -60,7 +65,7 @@ export function InstallBanner() {
     else later();
   }
 
-  if (mode === "none") return null;
+  if (guest || mode === "none") return null;
 
   return (
     <div className="install" role="dialog" aria-label="Pasang aplikasi">

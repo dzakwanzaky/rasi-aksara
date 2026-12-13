@@ -8,6 +8,7 @@ const TABS = [
   { href: "/absen", label: "Absen" },
   { href: "/jadwal", label: "Jadwal" },
   { href: "/checklist", label: "Checklist" },
+  { href: "/meja", label: "Meja" },
   { href: "/laporan", label: "Laporan" },
   { href: "/hitung", label: "Hitung" },
   { href: "/belanja", label: "Belanja" },
