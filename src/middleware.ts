@@ -8,6 +8,8 @@ export async function middleware(request: NextRequest) {
   // The app's install files must load without a login, and the database's timer calls /api/push with its own secret.
   if (path === "/sw.js" || path === "/manifest.webmanifest" || path.startsWith("/icons/") || path.startsWith("/api/push/"))
     return NextResponse.next();
+  // The public seat map for guests (no login, no session cookie): /kursi and its data /api/kursi.
+  if (path === "/kursi" || path.startsWith("/kursi/") || path === "/api/kursi") return NextResponse.next();
   const isPublic = path.startsWith("/login") || path.startsWith("/setup");
   if (configProblem()) {
     if (isPublic) return NextResponse.next();
