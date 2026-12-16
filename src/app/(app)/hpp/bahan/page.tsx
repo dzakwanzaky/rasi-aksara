@@ -50,6 +50,9 @@ export default async function HargaBahan({ searchParams }: { searchParams: Promi
       </p>
       {error && <p className="error">{error}</p>}
 
+      <div className="row" style={{ marginBottom: 8 }}>
+        <a className="btn" href="#tambah">+ Tambah bahan baru</a>
+      </div>
       <form className="panel row" method="get">
         <label className="f" style={{ flex: "1 1 200px" }}>Cari bahan<input name="q" defaultValue={q ?? ""} placeholder="creamer" /></label>
         <SubmitButton className="btn small">Cari</SubmitButton>
@@ -93,22 +96,26 @@ export default async function HargaBahan({ searchParams }: { searchParams: Promi
                   </ul>
                 </>
               )}
-              {!used.length && (
-                <details style={{ marginTop: 8 }}>
-                  <summary className="muted small">Hapus bahan ini</summary>
-                  <form action={deleteBahan} className="row">
-                    <input type="hidden" name="id" value={b.id} />
-                    <SubmitButton className="btn danger small" pendingText="Menghapus…">Ya, hapus</SubmitButton>
-                  </form>
-                </details>
-              )}
+              <details style={{ marginTop: 8 }}>
+                <summary className="muted small">Hapus bahan ini</summary>
+                <form action={deleteBahan} className="row">
+                  <input type="hidden" name="id" value={b.id} />
+                  {used.length > 0 && <input type="hidden" name="force" value="1" />}
+                  <span className="small">
+                    {used.length
+                      ? `Bahan ini juga akan dihapus dari ${used.length} resep (${used.join(", ")}), dan HPP-nya ikut turun.`
+                      : "Bahan dan riwayat harganya dihapus."}
+                  </span>
+                  <SubmitButton className="btn danger small" pendingText="Menghapus…">Ya, hapus</SubmitButton>
+                </form>
+              </details>
             </details>
           );
         })}
       </div>
 
-      <form action={saveBahan} className="panel" style={{ marginTop: 18 }}>
-        <h3>Tambah bahan</h3>
+      <form id="tambah" action={saveBahan} className="panel" style={{ marginTop: 18 }}>
+        <h3>Tambah bahan baru</h3>
         <div className="row">
           <label className="f" style={{ flex: "2 1 160px" }}>Nama<input name="name" required placeholder="Milklife Lactose Free" /></label>
           <label className="f" style={{ flex: "1 1 70px" }}>Satuan pakai<input name="unit" required placeholder="ml" list="unit-list" /></label>
