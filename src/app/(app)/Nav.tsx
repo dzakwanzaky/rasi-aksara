@@ -24,7 +24,7 @@ export function Nav({ admin }: { admin: boolean }) {
   useEffect(() => setTapped(null), [path]);
   return (
     <nav className="tabs">
-      {(admin ? [...TABS, { href: "/omzet", label: "Omzet" }, { href: "/penjualan", label: "Penjualan" }, { href: "/performa", label: "Performa" }] : TABS).map((t) => (
+      {(admin ? [...TABS, { href: "/omzet", label: "Omzet" }, { href: "/penjualan", label: "Penjualan" }, { href: "/hpp", label: "HPP" }, { href: "/performa", label: "Performa" }] : TABS).map((t) => (
         <Link
           key={t.href}
           href={t.href}
