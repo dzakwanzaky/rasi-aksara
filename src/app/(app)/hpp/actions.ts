@@ -48,7 +48,7 @@ export async function saveResep(form: FormData) {
     done(toResep(id));
   }
   const { data: row, error } = await supabase.from("hpp_resep").insert(data).select("id").single();
-  if (error) fail("/hpp", error.code === "23505" ? "Nama itu sudah ada." : `${error.message}. Sudah jalankan 0025_hpp_resep.sql?`);
+  if (error) fail("/hpp", error.code === "23505" ? "Nama itu sudah ada." : `${error.message}. Sudah jalankan 0026_hpp_resep.sql?`);
   done(toResep(String(row!.id)));
 }
 
@@ -114,7 +114,7 @@ export async function saveBahan(form: FormData) {
     if (error) fail(toBahan(id), error.code === "23505" ? "Nama itu sudah dipakai bahan lain." : error.message);
   } else {
     const { data: row, error } = await supabase.from("hpp_bahan").insert(data).select("id").single();
-    if (error) fail("/hpp/bahan", error.code === "23505" ? "Bahan itu sudah ada." : `${error.message}. Sudah jalankan 0025_hpp_resep.sql?`);
+    if (error) fail("/hpp/bahan", error.code === "23505" ? "Bahan itu sudah ada." : `${error.message}. Sudah jalankan 0026_hpp_resep.sql?`);
     bahanId = row!.id;
   }
   if (changed) await supabase.from("hpp_bahan_harga").insert({ bahan_id: bahanId, isi, harga, by_name });

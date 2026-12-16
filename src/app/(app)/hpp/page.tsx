@@ -24,7 +24,7 @@ export default async function HppPage({ searchParams }: { searchParams: Promise<
     return (
       <section className="panel">
         <h2>Resep &amp; HPP</h2>
-        <p className="error">Data belum bisa dibaca. Sudah jalankan <b>0025_hpp_resep.sql</b> di Supabase?</p>
+        <p className="error">Data belum bisa dibaca. Sudah jalankan <b>0026_hpp_resep.sql</b> di Supabase?</p>
       </section>
     );
   }
