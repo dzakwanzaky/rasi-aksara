@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/admin";
 import { HPP_BATAS, KATEGORI, sortResep, type Resep } from "@/lib/hpp";
 import { SubmitButton } from "@/components/SubmitButton";
-import { deleteResep, saveLine, saveResep } from "./actions";
+import { deleteLine, deleteResep, saveLine, saveResep } from "./actions";
 import { fmt, loadHpp, pctLabel, rp } from "./data";
 
 export const dynamic = "force-dynamic";
@@ -85,41 +85,44 @@ export default async function HppPage({ searchParams }: { searchParams: Promise<
         ) : null}
         {usedBy.length > 0 && <p className="muted small">Dipakai di: {usedBy.map((u) => u.name).join(", ")}</p>}
 
-        <details style={{ marginTop: 8 }}>
-          <summary className="muted small">Ubah takaran</summary>
-          <ul className="list">
-            {rows.map((c) => (
-              <li key={c.line.id} className="list-row">
-                <span>{c.name} <span className="muted small">({c.unit})</span></span>
-                <form action={saveLine} className="row minform">
-                  <input type="hidden" name="resep_id" value={r.id} />
-                  <input type="hidden" name="line_id" value={c.line.id} />
-                  <input name="qty" defaultValue={fmt(c.line.qty)} inputMode="decimal" aria-label={`Takaran ${c.name}`} style={{ width: 80 }} />
-                  <input name="catatan" defaultValue={c.line.catatan ?? ""} placeholder="catatan" style={{ width: 120 }} />
-                  <SubmitButton className="btn small">Simpan</SubmitButton>
-                </form>
-              </li>
-            ))}
-          </ul>
-          <p className="help">Kosongkan takaran (atau isi 0) lalu Simpan untuk menghapus bahan dari resep.</p>
-          <form action={saveLine} className="row" style={{ marginTop: 8 }}>
-            <input type="hidden" name="resep_id" value={r.id} />
-            <label className="f" style={{ flex: "2 1 180px" }}>Tambah bahan
-              <select name="pick" required defaultValue="">
-                <option value="" disabled>Pilih bahan</option>
-                <optgroup label="Bahan setengah jadi">
-                  {subs.filter((s) => s.id !== r.id).map((s) => <option key={s.id} value={`s${s.id}`}>{s.name} ({s.satuan_hasil})</option>)}
-                </optgroup>
-                <optgroup label="Bahan">
-                  {bahan.map((b) => <option key={b.id} value={`b${b.id}`}>{b.name} ({b.unit})</option>)}
-                </optgroup>
-              </select>
-            </label>
-            <label className="f" style={{ flex: "1 1 80px" }}>Takaran<input name="qty" required inputMode="decimal" placeholder="20" /></label>
-            <label className="f" style={{ flex: "1 1 120px" }}>Catatan<input name="catatan" /></label>
-            <SubmitButton className="btn small" pendingText="Menambah…">Tambah</SubmitButton>
-          </form>
-        </details>
+        <p className="small" style={{ marginTop: 10 }}><b>Ubah / hapus bahan di resep ini</b></p>
+        <ul className="list">
+          {rows.map((c) => (
+            <li key={c.line.id} className="list-row" style={{ flexWrap: "wrap", gap: 6 }}>
+              <span style={{ flex: "1 1 140px" }}>{c.name} <span className="muted small">({c.unit})</span></span>
+              <form action={saveLine} className="row minform">
+                <input type="hidden" name="resep_id" value={r.id} />
+                <input type="hidden" name="line_id" value={c.line.id} />
+                <input name="qty" defaultValue={fmt(c.line.qty)} inputMode="decimal" aria-label={`Takaran ${c.name}`} style={{ width: 72 }} />
+                <input name="catatan" defaultValue={c.line.catatan ?? ""} placeholder="catatan" aria-label={`Catatan ${c.name}`} style={{ width: 110 }} />
+                <SubmitButton className="btn small">Simpan</SubmitButton>
+              </form>
+              <form action={deleteLine}>
+                <input type="hidden" name="resep_id" value={r.id} />
+                <input type="hidden" name="line_id" value={c.line.id} />
+                <SubmitButton className="btn danger small" pendingText="…">Hapus</SubmitButton>
+              </form>
+            </li>
+          ))}
+        </ul>
+        <form action={saveLine} className="row" style={{ marginTop: 8 }}>
+          <input type="hidden" name="resep_id" value={r.id} />
+          <label className="f" style={{ flex: "2 1 180px" }}>Tambah bahan ke resep
+            <select name="pick" required defaultValue="">
+              <option value="" disabled>Pilih bahan</option>
+              <optgroup label="Bahan setengah jadi">
+                {subs.filter((s) => s.id !== r.id).map((s) => <option key={s.id} value={`s${s.id}`}>{s.name} ({s.satuan_hasil})</option>)}
+              </optgroup>
+              <optgroup label="Bahan">
+                {bahan.map((b) => <option key={b.id} value={`b${b.id}`}>{b.name} ({b.unit})</option>)}
+              </optgroup>
+            </select>
+          </label>
+          <label className="f" style={{ flex: "1 1 80px" }}>Takaran<input name="qty" required inputMode="decimal" placeholder="20" /></label>
+          <label className="f" style={{ flex: "1 1 120px" }}>Catatan<input name="catatan" /></label>
+          <SubmitButton className="btn small" pendingText="Menambah…">Tambah</SubmitButton>
+        </form>
+        <p className="help">Bahan belum ada di daftar? <Link href="/hpp/bahan#tambah">Tambah bahan baru</Link> dulu, lalu pilih di sini.</p>
 
         <details style={{ marginTop: 8 }}>
           <summary className="muted small">Ubah nama, harga jual, kategori</summary>
@@ -174,6 +177,7 @@ export default async function HppPage({ searchParams }: { searchParams: Promise<
         <div><div className="muted small">HPP di atas {Math.round(HPP_BATAS * 100)}%</div><b>{high.length} menu</b></div>
         <span className="spacer" />
         <Link className="btn" href="/hpp/bahan">Harga bahan ({bahan.length})</Link>
+        <a className="btn" href="#tambah-resep">+ Resep baru</a>
       </div>
 
       <datalist id="kategori-list">
@@ -194,7 +198,7 @@ export default async function HppPage({ searchParams }: { searchParams: Promise<
         </section>
       )}
 
-      <form action={saveResep} className="panel" style={{ marginTop: 18 }}>
+      <form id="tambah-resep" action={saveResep} className="panel" style={{ marginTop: 18 }}>
         <h3>Tambah resep</h3>
         <div className="row">
           <label className="f" style={{ flex: "2 1 160px" }}>Nama menu<input name="name" required placeholder="Dirty Latte" /></label>

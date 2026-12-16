@@ -87,6 +87,14 @@ export async function saveLine(form: FormData) {
   done(toResep(resepId));
 }
 
+export async function deleteLine(form: FormData) {
+  const supabase = await adminClient();
+  const resepId = form.get("resep_id");
+  await supabase.from("hpp_resep_lines").delete().eq("id", Number(form.get("line_id")));
+  await supabase.from("hpp_resep").update({ updated_at: new Date().toISOString() }).eq("id", Number(resepId));
+  done(toResep(resepId));
+}
+
 const toBahan = (id: FormDataEntryValue | null) => (id ? `/hpp/bahan?b=${id}#b${id}` : "/hpp/bahan");
 
 export async function saveBahan(form: FormData) {
@@ -123,7 +131,10 @@ export async function saveBahan(form: FormData) {
 
 export async function deleteBahan(form: FormData) {
   const supabase = await adminClient();
-  const { error } = await supabase.from("hpp_bahan").delete().eq("id", Number(form.get("id")));
-  if (error) fail(toBahan(form.get("id")), "Tidak bisa dihapus: bahan ini masih dipakai di resep. Hapus dari resepnya dulu.");
+  const id = Number(form.get("id"));
+  // "Hapus juga dari resep": the bahan is taken out of every recipe that uses it first.
+  if (form.get("force") === "1") await supabase.from("hpp_resep_lines").delete().eq("bahan_id", id);
+  const { error } = await supabase.from("hpp_bahan").delete().eq("id", id);
+  if (error) fail(toBahan(form.get("id")), "Tidak bisa dihapus: bahan ini masih dipakai di resep.");
   done("/hpp/bahan");
 }
