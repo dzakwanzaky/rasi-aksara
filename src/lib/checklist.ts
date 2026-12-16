@@ -46,6 +46,9 @@ const RP = { label: "Jumlah", prefix: "Rp", numeric: true };
 /** Items Zaky crossed out (23 Nov 2026): gone from this day, still shown on older days so history stays. */
 export const TRIM_FROM = "2026-11-23";
 
+/** Zaky 16 Des 2026: morning only sweeps (mopping is for closing), QRIS check dropped. */
+export const SAPU_FROM = "2026-12-17";
+
 /**
  * New SOP (Zaky, 13 Nov 2026): every shift prepares bar and kitchen for the NEXT shift, so it starts ready.
  * Shift 1 does it before handover (Ganti shift sheet, counted for the morning shift), shift 2 at closing for tomorrow.
@@ -105,14 +108,17 @@ export const SHEETS: Sheet[] = [
         items: [
           { key: "pintu", time: "07.05", text: "Buka pintu dan ventilasi ruangan" },
           { key: "tanaman", time: "07.05", text: "Siram tanaman" },
-          { key: "pel-indoor", points: 3, time: "07.05", text: "Sapu dan pel lantai indoor" },
-          { key: "pel-teras", points: 3, time: "07.05", text: "Sapu dan pel teras" },
-          { key: "mushola", points: 3, time: "07.05", text: "Mushola: sapu, pel, rapikan sajadah dan sarung di tempatnya" },
+          { key: "pel-indoor", points: 3, until: SAPU_FROM, time: "07.05", text: "Sapu dan pel lantai indoor" },
+          { key: "sapu-indoor", points: 2, since: SAPU_FROM, time: "07.05", text: "Sapu lantai indoor" },
+          { key: "pel-teras", points: 3, until: SAPU_FROM, time: "07.05", text: "Sapu dan pel teras" },
+          { key: "sapu-teras", points: 2, since: SAPU_FROM, time: "07.05", text: "Sapu teras" },
+          { key: "mushola", points: 3, until: SAPU_FROM, time: "07.05", text: "Mushola: sapu, pel, rapikan sajadah dan sarung di tempatnya" },
+          { key: "mushola-sapu", points: 2, since: SAPU_FROM, time: "07.05", text: "Mushola: sapu, rapikan sajadah dan sarung di tempatnya" },
           { key: "kamar-mandi", points: 3, time: "07.05", text: "Kamar mandi: bersihkan, pastikan tidak ada kotoran/tanah" },
           { key: "rak-buku", points: 2, time: "07.05", text: "Rak buku & buku: lap debu, pastikan bersih dan rapi" },
           { key: "meja-kursi", points: 2, time: "07.05", text: "Lap semua meja dan kursi" },
           { key: "kaca", points: 3, time: "07.05", text: "Lap kaca (bagian dalam dan luar)" },
-          { key: "tissue", time: "07.05", text: "Cek tissue: wastafel, kamar mandi, dan bar" },
+          { key: "tissue", time: "07.05", text: "Cek tissue: wastafel, kamar mandi (termasuk tissue gulung toilet), dan bar" },
           { key: "ac", time: "07.10", text: "Nyalakan semua AC" },
           { key: "lampu", time: "07.10", text: "Cek semua lampu, matikan semua kecuali mushola dan kamar mandi" },
           { key: "musik", time: "07.10", text: "Nyalakan musik", input: { label: "Playlist" } },
@@ -149,7 +155,7 @@ export const SHEETS: Sheet[] = [
           { key: "majoo", time: "07.20", text: "Login Majoo, cek koneksi internet" },
           { key: "modal", points: 2, time: "07.20", text: "Hitung modal kasir Rp 200.000, catat di Majoo" },
           { key: "printer", time: "07.20", text: "Cek printer struk: kertas, koneksi tablet" },
-          { key: "qris", time: "07.20", text: "Pastikan QRIS aktif dan terbaca" },
+          { key: "qris", until: SAPU_FROM, time: "07.20", text: "Pastikan QRIS aktif dan terbaca" },
           { key: "display-buku", time: "07.20", text: "Rapikan display buku" },
         ],
       },
@@ -175,7 +181,7 @@ export const SHEETS: Sheet[] = [
           { key: "lantai-in", points: 2, text: "Lantai indoor bersih" },
           { key: "lantai-out", points: 2, text: "Lantai outdoor bersih" },
           { key: "mushola", text: "Mushola bersih, sajadah/sarung rapi" },
-          { key: "tissue", text: "Tissue wastafel, kamar mandi, bar (isi kalau habis)" },
+          { key: "tissue", text: "Tissue wastafel, kamar mandi (termasuk tissue gulung toilet), bar (isi kalau habis)" },
           { key: "parkir", text: "Area parkir, ada yang parkir sembarangan?" },
           { key: "sampah", points: 2, text: "Tempat sampah, kalau penuh kosongkan ke trashbag" },
         ],
