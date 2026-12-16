@@ -1,0 +1,57 @@
+# Menjalankan file SQL baru di supabase/migrations ke Supabase secara otomatis setelah merge ke main,
+# supaya Zaky tidak perlu copy-paste SQL ke SQL Editor. Butuh secret SUPABASE_DB_URL (Session pooler URI).
+# Tanpa secret itu workflow hanya memberi tahu dan tidak menjalankan apa-apa.
+# Jalankan manual (Actions > Migrate database > Run workflow) untuk file tertentu, mis. "0026_hpp_resep.sql".
+name: Migrate database
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**.sql"]
+  workflow_dispatch:
+    inputs:
+      files:
+        description: "Nama file migration, pisahkan dengan spasi (mis. 0026_hpp_resep.sql)"
+        required: true
+
+concurrency:
+  group: migrate-db
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pilih file
+        id: pick
+        env:
+          INPUT_FILES: ${{ github.event.inputs.files }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            files=""
+            for f in $INPUT_FILES; do files="$files supabase/migrations/$(basename "$f")"; done
+          else
+            files=$(git diff --name-only --diff-filter=A "$BEFORE" "$GITHUB_SHA" -- 'supabase/migrations/*.sql' | sort)
+          fi
+          echo "files=$(echo $files)" >> "$GITHUB_OUTPUT"
+          echo "File: ${files:-(tidak ada file baru)}"
+      - name: Jalankan SQL
+        if: steps.pick.outputs.files != ''
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          FILES: ${{ steps.pick.outputs.files }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::warning::Secret SUPABASE_DB_URL belum diisi, SQL tidak dijalankan: $FILES"
+            exit 0
+          fi
+          for f in $FILES; do
+            test -f "$f" || { echo "::error::File $f tidak ada"; exit 1; }
+            echo "== $f"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f "$f"
+            echo "::notice::Berhasil dijalankan: $f"
+          done
