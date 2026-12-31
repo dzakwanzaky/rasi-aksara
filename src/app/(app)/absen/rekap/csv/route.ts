@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/admin";
 import { clock, minutesWorked, shiftLabel, type AttendanceRow } from "@/lib/absen";
 import { SHIFT_START, dayShort, jadwalInfo, type ScheduleRow } from "@/lib/jadwal";
+import { SOP_MULAI } from "@/lib/evaluasi";
+import { todayJakarta } from "@/lib/data";
 import { fullName, scheduleName, shortName } from "@/lib/names";
 import { loadNames } from "@/lib/names-server";
 
@@ -54,7 +56,7 @@ export async function GET(req: Request) {
   for (const l of sorted) {
     const jadwal = jadwalInfo(l.jadwal)?.label ?? "";
     if (!l.abs.length) {
-      const status = l.jadwal === "libur" ? "Libur" : l.jadwal ? "Tidak absen" : "";
+      const status = l.jadwal === "libur" ? "Libur" : !l.jadwal ? "" : l.date >= SOP_MULAI ? "Alpha (tidak clock in)" : "Tidak absen";
       rows.push([l.date, dayShort(l.date), l.full, l.name, l.username, jadwal, "", "", "", "", "", status, ""]);
       continue;
     }
@@ -62,7 +64,7 @@ export async function GET(req: Request) {
       const min = minutesWorked(a);
       const startIso = new Date(`${a.work_date}T${SHIFT_START[a.shift as "pagi" | "malam"] ?? "00:00"}:00+07:00`).getTime();
       const late = Math.round((Date.parse(a.clock_in) - startIso) / 60000);
-      const status = !a.clock_out ? "Lupa clock out"
+      const status = !a.clock_out ? (l.date >= SOP_MULAI && l.date < todayJakarta() && l.jadwal !== "libur" ? "Alpha (tidak clock out)" : "Lupa clock out")
         : l.jadwal === "libur" ? "Masuk di hari libur"
         : l.jadwal && l.jadwal !== a.shift ? "Masuk shift lain"
         : !l.jadwal ? "Masuk (tanpa jadwal)" : "Hadir";
