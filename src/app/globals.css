@@ -611,3 +611,6 @@ button.sm-t { cursor: pointer; }
 .ab-selfie { display: grid; gap: 2px; text-decoration: none; }
 .ab-selfie img { width: 84px; height: 112px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--line); }
 .ab-selfie small { font-size: .72rem; color: var(--muted); }
+.flag.ok { background: var(--accent-soft); color: var(--accent); }
+.tk-list li { flex-wrap: wrap; align-items: flex-start; }
+.tk-list li > span:first-child { flex: 1 1 220px; }
