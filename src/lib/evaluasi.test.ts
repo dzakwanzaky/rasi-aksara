@@ -40,3 +40,33 @@ describe("presensi", () => {
     expect(people.get("putri")!.late).toEqual([]);
   });
 });
+
+describe("SOP presensi (from 2 Jan 2027)", () => {
+  it("counts alpha for no clock in and no clock out, SP 1 at 5 lates over 30 min, no bonus over 3 lates", async () => {
+    const { sanksi } = await import("./evaluasi");
+    const days = Array.from({ length: 9 }, (_, i) => `2027-01-${String(i + 2).padStart(2, "0")}`);
+    const sched = days.map((d) => plan("kevin", d, "pagi"));
+    const rows = [
+      ...days.slice(0, 5).map((d) => att("kevin", d, "pagi", "07:35", "15:00")), // 5 x 35 min late
+      att("kevin", days[5], "pagi", "07:00", null), // no clock out -> alpha
+      // days[6]: no clock in -> alpha (putri was there, so the cafe was open)
+      att("putri", days[6], "malam", "14:30", "22:30"),
+      att("kevin", days[7], "pagi", "07:15", "15:00"), // late 15 min, not heavy
+      att("kevin", days[8], "pagi", "07:00", null), // today, still working: not alpha yet
+    ];
+    const { people } = presensi(sched, rows, "2027-01-01", "2027-01-31", days[8]);
+    const k = people.get("kevin")!;
+    expect(k.alpha).toEqual([days[5], days[6]]);
+    expect(k.lateHeavy.length).toBe(5);
+    expect(k.lateSop.length).toBe(6);
+    const s = sanksi(k);
+    expect(s.sp1).toBe(true);
+    expect(s.bonusOk).toBe(false);
+  });
+
+  it("does not judge days before the SOP start", () => {
+    const { people } = presensi([plan("kevin", "2026-12-30", "pagi")], [att("putri", "2026-12-30", "pagi", "07:00", "15:00")], "2026-12-01", "2026-12-31", "2027-01-01");
+    expect(people.get("kevin")!.alpha).toEqual([]);
+    expect(people.get("kevin")!.absent).toEqual(["2026-12-30"]);
+  });
+});

@@ -7,9 +7,10 @@ import { SHIFTS, distanceM, geoErrorText, shiftLabel, type Shift } from "@/lib/a
 import { createClient } from "@/lib/supabase/client";
 import { Camera } from "../checklist/Camera";
 import { clockOther, clockSelf, type Fix, type Result } from "./actions";
+import { Spinner } from "@/components/SubmitButton";
 
 type Place = { lat: number; lng: number; radius: number };
-type Send = (fix: Fix, photo: string) => Promise<Result>;
+type Send = (fix: Fix, photo: string | null) => Promise<Result>;
 
 const todayJakarta = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
 
@@ -37,11 +38,15 @@ function ShiftPick({ value, onChange }: { value: Shift; onChange: (s: Shift) => 
   );
 }
 
-export function AbsenFlow({ place, open, doneToday, defaultShift, admin }: {
+export function AbsenFlow({ place, open, doneToday, defaultShift, fixedShift, blocked, admin }: {
   place: Place | null;
   open: { shift: string; clockIn: string } | null;
   doneToday: string[];
   defaultShift: Shift;
+  /** The shift from today's schedule; null only when no schedule for today exists at all (then staff pick). */
+  fixedShift: Shift | null;
+  /** Why this account cannot clock in today (libur, not on the schedule). */
+  blocked: string | null;
   admin: boolean;
 }) {
   const router = useRouter();
@@ -86,12 +91,12 @@ export function AbsenFlow({ place, open, doneToday, defaultShift, admin }: {
         });
         return;
       }
-      const path = `${todayJakarta()}/${crypto.randomUUID()}.jpg`;
+      let path: string | null = `${todayJakarta()}/${crypto.randomUUID()}.jpg`;
       const up = await createClient().storage.from("absen-photos").upload(path, photo, { contentType: "image/jpeg" });
       if (up.error) {
-        throw new Error(/bucket not found/i.test(up.error.message)
-          ? "Fitur selfie belum aktif. Minta admin menjalankan 0016_absen_selfie.sql di Supabase."
-          : `Selfie gagal terkirim: ${up.error.message}. Cek internet lalu coba lagi.`);
+        // Until 0027_sop_presensi.sql is run there is no photo bucket; clock in still works then without the photo.
+        if (/bucket not found/i.test(up.error.message)) path = null;
+        else throw new Error(`Selfie gagal terkirim: ${up.error.message}. Cek internet lalu coba lagi.`);
       }
       const res = await job.send(fix, path);
       setMsg(res);
@@ -113,19 +118,27 @@ export function AbsenFlow({ place, open, doneToday, defaultShift, admin }: {
           <>
             <p className="ab-status">Sudah clock in jam <b>{open.clockIn}</b> · {shiftLabel(open.shift)}</p>
             <button className="btn primary bigbtn" disabled={!!busy} onClick={() => run("out", "Selfie clock out", (fix, photo) => clockSelf("out", shift, fix, photo))}>
-              {busy === "out" ? "Mengirim…" : "📷 Clock out"}
+              {busy === "out" ? <><Spinner />Mengirim…</> : "📷 Clock out"}
             </button>
           </>
         ) : (
           <>
             <p className="ab-status">{doneToday.length ? `Sudah selesai hari ini: ${doneToday.join(", ")}` : "Belum clock in hari ini."}</p>
-            <ShiftPick value={shift} onChange={setShift} />
-            <button className="btn primary bigbtn" disabled={!!busy} onClick={() => run("in", "Selfie clock in", (fix, photo) => clockSelf("in", shift, fix, photo))}>
-              {busy === "in" ? "Mengirim…" : "📷 Clock in"}
-            </button>
+            {blocked ? (
+              <p className="error">{blocked}</p>
+            ) : (
+              <>
+                {fixedShift
+                  ? <p className="muted small">Shift sesuai jadwal: <b>{SHIFTS.find((s) => s.id === fixedShift)?.label}</b></p>
+                  : <><p className="muted small">Jadwal hari ini belum diisi admin. Pilih shift:</p><ShiftPick value={shift} onChange={setShift} /></>}
+                <button className="btn primary bigbtn" disabled={!!busy} onClick={() => run("in", "Selfie clock in", (fix, photo) => clockSelf("in", fixedShift ?? shift, fix, photo))}>
+                  {busy === "in" ? <><Spinner />Mengirim…</> : "📷 Clock in"}
+                </button>
+              </>
+            )}
           </>
         )}
-        <p className="muted small">Tombol membuka kamera depan untuk selfie, lalu lokasi HP dicek. Harus berada di Rasi Aksara (maks. {place.radius} m). Jam dicatat dari server.</p>
+        <p className="muted small">Wajib selfie: tombol membuka kamera depan, lalu lokasi HP dicek. Harus berada di Rasi Aksara (maks. {place.radius} m) dan di jam shift sesuai jadwal. Jam dicatat dari server.</p>
         {msg.ok && <p className="ab-ok">✓ {msg.ok}</p>}
         {msg.error && <p className="error">{msg.error}</p>}
       </div>
@@ -145,18 +158,19 @@ export function AbsenFlow({ place, open, doneToday, defaultShift, admin }: {
               onChange={(e) => setFriend({ ...friend, password: e.target.value })} />
           </label>
         </div>
-        <p className="muted small" style={{ margin: "10px 0 6px" }}>Shift (untuk clock in):</p>
-        <ShiftPick value={friendShift} onChange={setFriendShift} />
+        {fixedShift
+          ? <p className="muted small" style={{ margin: "10px 0 6px" }}>Shift teman diambil dari jadwalnya hari ini.</p>
+          : <><p className="muted small" style={{ margin: "10px 0 6px" }}>Shift (untuk clock in):</p><ShiftPick value={friendShift} onChange={setFriendShift} /></>}
         <div className="row" style={{ marginTop: 10 }}>
           <button className="btn primary" disabled={!!busy}
             onClick={() => run("fin", `Selfie clock in ${friend.username}`, (fix, photo) =>
               clockOther("in", friendShift, fix, photo, friend.username, friend.password))}>
-            {busy === "fin" ? "Mengirim…" : "📷 Clock in teman"}
+            {busy === "fin" ? <><Spinner />Mengirim…</> : "📷 Clock in teman"}
           </button>
           <button className="btn" disabled={!!busy}
             onClick={() => run("fout", `Selfie clock out ${friend.username}`, (fix, photo) =>
               clockOther("out", friendShift, fix, photo, friend.username, friend.password))}>
-            {busy === "fout" ? "Mengirim…" : "📷 Clock out teman"}
+            {busy === "fout" ? <><Spinner />Mengirim…</> : "📷 Clock out teman"}
           </button>
         </div>
       </details>

@@ -55,7 +55,7 @@ export default async function Rekap({ searchParams }: { searchParams: Promise<{ 
   const monthStart = date.slice(0, 8) + "01";
   const cols = "id, username, work_date, shift, clock_in, clock_out, in_dist_m, out_dist_m, koreksi";
   const [{ data: dayRows, error }, { data: monthRows }, { data: place }] = await Promise.all([
-    // in_photo/out_photo arrive with 0016; select("*") keeps the page working before that migration is run.
+    // in_photo/out_photo arrive with 0027; select("*") keeps the page working before that migration is run.
     supabase.from("attendance").select("*").eq("work_date", date).order("clock_in"),
     supabase.from("attendance").select(cols).gte("work_date", monthStart).lte("work_date", date),
     supabase.from("attendance_settings").select("lat, lng, radius_m, updated_by_name, updated_at").eq("id", 1).maybeSingle(),

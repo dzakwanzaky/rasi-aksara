@@ -10,6 +10,41 @@ export const SHIFTS: { id: Shift; label: string; hours: string }[] = [
 
 export const shiftLabel = (s: string) => SHIFTS.find((x) => x.id === s)?.label ?? s;
 
+// SOP presensi (Zaky, 31 Des 2026): clock in/out only around your own scheduled shift. A shift swap only works
+// after the admin changes the schedule. The database (migration 0027) checks the same windows.
+/** Clock in opens this many minutes before the shift starts and stays open until the shift ends (late is recorded). */
+export const BUKA_SEBELUM = 30;
+/** Clock out stays open this many minutes after the shift ends. */
+export const TUTUP_SESUDAH = 60;
+const START_MIN: Record<Shift, number> = { pagi: 7 * 60, malam: 14 * 60 + 30 };
+const END_MIN: Record<Shift, number> = { pagi: 15 * 60, malam: 22 * 60 + 30 };
+const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}.${String(min % 60).padStart(2, "0")}`;
+
+/** When clock in and clock out are allowed for a shift, in minutes after midnight WIB, and as text. */
+export function shiftWindow(s: Shift) {
+  const inFrom = START_MIN[s] - BUKA_SEBELUM, inTo = END_MIN[s], outTo = END_MIN[s] + TUTUP_SESUDAH;
+  return { inFrom, inTo, outTo, inText: `${hhmm(inFrom)}–${hhmm(inTo)}`, outText: `sampai ${hhmm(outTo)}` };
+}
+
+/** Minutes after midnight WIB right now. */
+export const nowMinJakarta = (d = new Date()) => {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(d).split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** Why a clock in / out is not allowed now, or null when it is. */
+export function windowProblem(kind: "in" | "out", s: Shift, nowMin: number): string | null {
+  const w = shiftWindow(s);
+  if (kind === "in") {
+    if (nowMin < w.inFrom) return `Clock in ${shiftLabel(s).toLowerCase()} baru bisa mulai jam ${w.inText.split("–")[0]}.`;
+    if (nowMin > w.inTo) return `Jam ${shiftLabel(s).toLowerCase()} sudah selesai. Clock in hanya bisa jam ${w.inText}.`;
+    return null;
+  }
+  if (nowMin > w.outTo) return `Clock out ${shiftLabel(s).toLowerCase()} hanya bisa ${w.outText}. Minta admin mengisi jam keluarmu.`;
+  return null;
+}
+
 /** The shift someone clocking in at this Jakarta hour most likely works. */
 export const shiftForHour = (hour: number): Shift => (hour < 12 ? "pagi" : "malam");
 

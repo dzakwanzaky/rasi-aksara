@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/admin";
 import { todayJakarta } from "@/lib/data";
 import { COUNT_FROM, OWN_SHARE, pct, summarize, type Row, type StaffStat } from "@/lib/performa";
-import { TELAT_TOLERANSI, presensi, type Presensi } from "@/lib/evaluasi";
+import { BONUS_MAKS_TELAT, SOP_MULAI, SP1_TELAT_BERAT, TELAT_BERAT, TELAT_TOLERANSI, presensi, sanksi, type Presensi } from "@/lib/evaluasi";
 import { monthLabel, type ScheduleRow } from "@/lib/jadwal";
 import type { AttendanceRow } from "@/lib/absen";
 import { fullName, shortName, type NameBook } from "@/lib/names";
@@ -66,6 +66,8 @@ export default async function Evaluasi({ searchParams }: { searchParams: Promise
     .filter((x) => (x.p && (x.p.scheduled || x.p.present)) || x.c)
     .sort((a, b) => fullName(book, a.username).localeCompare(fullName(book, b.username)));
 
+  const sop = last >= SOP_MULAI;
+
   return (
     <div className="eval">
       <p className="noprint"><Link href="/performa" className="muted">‹ Performa</Link></p>
@@ -90,7 +92,7 @@ export default async function Evaluasi({ searchParams }: { searchParams: Promise
       <div className="tbl">
         <table>
           <thead>
-            <tr><th>Staff</th><th>Hadir</th><th>Telat</th><th>Tidak absen</th><th>Target pribadi</th><th>Checklist tepat waktu</th></tr>
+            <tr><th>Staff</th><th>Hadir</th><th>Telat</th><th>Tidak absen</th>{sop && <><th>Alpha</th><th>Telat &gt;{TELAT_BERAT}m</th><th>SP 1</th><th>Bonus (presensi)</th></>}<th>Target pribadi</th><th>Checklist tepat waktu</th></tr>
           </thead>
           <tbody>
             {list.map(({ username, p, c }) => (
@@ -99,6 +101,15 @@ export default async function Evaluasi({ searchParams }: { searchParams: Promise
                 <td className="n">{p ? `${p.present}/${p.scheduled}` : "–"}</td>
                 <td className={`n${p && p.late.length ? " warn" : ""}`}>{p ? `${p.late.length}×` : "–"}</td>
                 <td className={`n${p && p.absent.length ? " bad" : ""}`}>{p ? p.absent.length : "–"}</td>
+                {sop && (() => {
+                  const k = p && sanksi(p);
+                  return <>
+                    <td className={`n${p && p.alpha.length ? " bad" : ""}`}>{p ? p.alpha.length : "–"}</td>
+                    <td className={`n${p && p.lateHeavy.length ? " warn" : ""}`}>{p ? `${p.lateHeavy.length}×` : "–"}</td>
+                    <td className={k?.sp1 ? "bad" : ""}>{k ? (k.sp1 ? "Ya" : "–") : "–"}</td>
+                    <td className={k && !k.bonusOk ? "bad" : ""}>{k ? (k.bonusOk ? "Lolos" : "Tidak") : "–"}</td>
+                  </>;
+                })()}
                 <td className={`n${c && c.ownPassed < c.shiftsJudged ? " warn" : ""}`}>{c ? `${pct(c.ownPassed, c.shiftsJudged)}%` : "–"}</td>
                 <td className="n">{c ? `${pct(c.ticks - c.late, c.ticks)}%` : "–"}</td>
               </tr>
@@ -118,6 +129,7 @@ export default async function Evaluasi({ searchParams }: { searchParams: Promise
           <li><b>Hadir</b>: hari clock in dibanding hari jadwal masuk (pagi/malam). Hari tanpa absen dari siapa pun dianggap tutup.</li>
           <li><b>Telat</b>: clock in lebih dari {TELAT_TOLERANSI} menit setelah jam mulai shift (pagi 07.00, malam 14.30). <b>Pulang cepat</b>: clock out lebih dari {TELAT_TOLERANSI} menit sebelum jam selesai (15.00 / 22.30).</li>
           <li><b>Tidak absen</b>: dijadwalkan masuk tapi tidak clock in (bisa juga lupa absen).</li>
+          <li><b>SOP presensi (mulai 2 Jan 2027)</b>: <b>Alpha</b> = hari jadwal masuk tanpa clock in atau tanpa clock out (jam keluar yang diisi admin di Rekap tidak dihitung alpha). Telat &gt;{TELAT_BERAT} menit {SP1_TELAT_BERAT}× sebulan = <b>SP 1</b>. Telat &gt;{TELAT_TOLERANSI} menit lebih dari {BONUS_MAKS_TELAT}× sebulan, atau alpha, = <b>tidak dapat bonus</b> (kolom Bonus hanya menilai syarat presensi, syarat checklist dinilai terpisah).</li>
           <li><b>Target pribadi</b>: shift yang poin checklist pribadinya minimal {Math.round(OWN_SHARE * 100)}% dari bagi rata. <b>Porsi shift</b>: bagian poin shift yang dia kerjakan dibanding bagi rata.</li>
           <li><b>Checklist tepat waktu</b>: item dicentang sebelum batas jamnya (lihat Performa).</li>
         </ul>
@@ -136,6 +148,11 @@ function StaffCard({ x: { username, p, c }, book }: { x: Person; book: NameBook 
     if (p.otherShift.length) notes.push({ text: `Masuk beda shift dari jadwal ${p.otherShift.length}× (${dates(p.otherShift)})` });
     if (p.onDayOff.length) notes.push({ text: `Masuk di hari libur ${p.onDayOff.length}× (${dates(p.onDayOff)})` });
     if (p.scheduled && !p.absent.length && !p.late.length) notes.push({ text: "Selalu hadir dan tepat waktu", good: true });
+    const k = sanksi(p);
+    if (p.alpha.length) notes.push({ text: `Alpha ${p.alpha.length}× (${dates(p.alpha)})`, bad: true });
+    if (p.lateHeavy.length) notes.push({ text: `Telat >${TELAT_BERAT} menit ${p.lateHeavy.length}× dari ${SP1_TELAT_BERAT}× batas SP 1 (${p.lateHeavy.map((l) => `${short(l.date)} +${l.minutes}m`).join(", ")})`, bad: k.sp1 });
+    if (k.sp1) notes.push({ text: "Kena SP 1 (telat berat 5× sebulan)", bad: true });
+    if (p.lateSop.length || p.alpha.length) notes.push({ text: k.bonusOk ? "Syarat presensi bonus: lolos" : `Tidak dapat bonus bulan ini: ${k.reasons.join(", ")}`, bad: !k.bonusOk });
   }
   if (c) {
     const sh = c.share;
