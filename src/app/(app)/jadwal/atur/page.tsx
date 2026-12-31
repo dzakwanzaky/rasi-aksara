@@ -9,6 +9,9 @@ import { linkName } from "../actions";
 import { UploadPreview } from "./UploadPreview";
 import { MonthGrid } from "./MonthGrid";
 import { SubmitButton } from "@/components/SubmitButton";
+import { SWAP_COLS, type Swap } from "@/lib/tukar";
+import { loadNames } from "@/lib/names-server";
+import { TukarAdmin } from "../Tukar";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +21,7 @@ const shiftMonth = (month: string, n: number) => {
   return d.toISOString().slice(0, 7);
 };
 
-export default async function AturJadwal({ searchParams }: { searchParams: Promise<{ m?: string; ok?: string }> }) {
+export default async function AturJadwal({ searchParams }: { searchParams: Promise<{ m?: string; ok?: string; err?: string }> }) {
   const params = await searchParams;
   const today = todayJakarta();
   const month = /^\d{4}-\d{2}$/.test(params.m ?? "") ? params.m! : today.slice(0, 7);
@@ -43,6 +46,10 @@ export default async function AturJadwal({ searchParams }: { searchParams: Promi
   }
 
   const rows = (data ?? []) as ScheduleRow[];
+  const [{ data: swapData }, book] = await Promise.all([
+    supabase.from("shift_swaps").select(SWAP_COLS).in("status", ["menunggu_teman", "menunggu_owner"]).order("work_date"),
+    loadNames(supabase),
+  ]);
   const unlinked = [...new Set(rows.filter((r) => !r.username).map((r) => r.name))].sort();
   const linked = new Map(rows.filter((r) => r.username).map((r) => [r.name, r.username]));
 
@@ -57,6 +64,8 @@ export default async function AturJadwal({ searchParams }: { searchParams: Promi
         </div>
         <Link className="btn small" href={`/jadwal/atur?m=${shiftMonth(month, 1)}`} aria-label="Bulan berikutnya">›</Link>
       </div>
+
+      <TukarAdmin swaps={(swapData ?? []) as Swap[]} book={book} back={`/jadwal/atur?m=${month}`} error={params.err} />
 
       {params.ok && <p className="panel notice ok">Jadwal {monthLabel(month)} tersimpan. Staff sudah bisa melihatnya di tab Jadwal.</p>}
 

@@ -4,6 +4,8 @@ import { todayJakarta } from "@/lib/data";
 import { isAdmin } from "@/lib/admin";
 import { accountLabel } from "@/lib/staff";
 import { scheduleName } from "@/lib/names";
+import { SWAP_COLS, isOpen, type Swap } from "@/lib/tukar";
+import { TukarAdmin, TukarStaff } from "./Tukar";
 import { loadNames } from "@/lib/names-server";
 import {
   JADWAL, addDays, dayLong, dayShort, jadwalInfo, weekStart, type ScheduleRow,
@@ -45,7 +47,13 @@ function Week({ title, start, today, byDate }: { title: string; start: string; t
   );
 }
 
-export default async function JadwalPage({ searchParams }: { searchParams: Promise<{ v?: string; d?: string }> }) {
+/** Logins that have a schedule from today on, for the "tukar dengan" list. */
+async function staffOn(supabase: Awaited<ReturnType<typeof createClient>>, from: string) {
+  const { data } = await supabase.from("shift_schedule").select("username").gte("work_date", from).not("username", "is", null).limit(2000);
+  return [...new Set((data ?? []).map((r) => r.username as string))].sort();
+}
+
+export default async function JadwalPage({ searchParams }: { searchParams: Promise<{ v?: string; d?: string; err?: string }> }) {
   const params = await searchParams;
   const today = todayJakarta();
   const supabase = await createClient();
@@ -70,6 +78,11 @@ export default async function JadwalPage({ searchParams }: { searchParams: Promi
   }
 
   const mine = (mineData ?? []) as ScheduleRow[];
+  // Shift swaps (0028); nothing shows if that migration has not been run yet.
+  const { data: swapData } = await supabase.from("shift_swaps").select(SWAP_COLS)
+    .gte("work_date", addDays(today, -14)).order("created_at", { ascending: false }).limit(200);
+  const swaps = (swapData ?? []) as Swap[];
+  const waiting = swaps.filter((s) => isOpen(s.status)).length;
   // Someone without a schedule of their own (e.g. the owner) lands on "Semua".
   const tab = view ?? (mine.length ? "saya" : "semua");
 
@@ -83,6 +96,7 @@ export default async function JadwalPage({ searchParams }: { searchParams: Promi
         <span className="spacer" />
         {admin && <Link className="btn small" href="/jadwal/atur">Atur jadwal</Link>}
       </div>
+      {admin && waiting > 0 && <TukarAdmin swaps={swaps} book={book} back="/jadwal" error={params.err} />}
       <div className="filters">
         <Link className="chip" aria-pressed={tab === "saya"} href="/jadwal?v=saya">Jadwal saya</Link>
         <Link className="chip" aria-pressed={tab === "semua"} href="/jadwal?v=semua">Semua</Link>
@@ -110,6 +124,10 @@ export default async function JadwalPage({ searchParams }: { searchParams: Promi
               Bulan ini: {JADWAL.map((j) => `${month.filter((r) => r.shift === j.id).length} ${j.label.toLowerCase()}`).join(" · ")}
             </p>
           </>
+        )}
+        {swapData && (
+          <TukarStaff me={me} book={book} swaps={swaps.filter((s) => s.from_user === me || s.to_user === me)} error={admin ? undefined : params.err}
+            mine={mine.filter((r) => r.work_date >= today)} staff={await staffOn(supabase, today)} />
         )}
       </>
     );
