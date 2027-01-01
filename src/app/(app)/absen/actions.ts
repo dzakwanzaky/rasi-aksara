@@ -2,11 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient as createPlainClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 import { isAdmin } from "@/lib/admin";
-import { accountLabel, loginEmail } from "@/lib/staff";
+import { accountLabel } from "@/lib/staff";
 import { todayJakarta } from "@/lib/data";
 import { planFor, planProblem } from "@/lib/absen-plan";
 import { jakartaTime, nowMinJakarta, parseCoords, windowProblem, type Shift } from "@/lib/absen";
@@ -66,23 +65,6 @@ export async function clockSelf(kind: "in" | "out", shift: Shift, fix: Fix, phot
   if (!goodFix(fix)) return { error: "Lokasi HP tidak terbaca." };
   if (!goodPhoto(photo)) return { error: "Selfie belum terkirim." };
   const res = await clock(await createClient(), kind, shift, fix, photo);
-  revalidatePath("/absen");
-  return res;
-}
-
-/** Shared phone: clock in or out for another staff member, who proves it is them with their own password.
- * Their sign-in is used only for this one request and does not replace the account on this phone. */
-export async function clockOther(
-  kind: "in" | "out", shift: Shift, fix: Fix, photo: string | null, username: string, password: string,
-): Promise<Result> {
-  if (!goodFix(fix)) return { error: "Lokasi HP tidak terbaca." };
-  if (!goodPhoto(photo)) return { error: "Selfie belum terkirim." };
-  if (!username.trim() || !password) return { error: "Isi username dan password." };
-  const other = createPlainClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { error: signInError } = await other.auth.signInWithPassword({ email: loginEmail(username), password });
-  if (signInError) return { error: "Username atau password salah." };
-  const res = await clock(other, kind, shift, fix, photo);
-  await other.auth.signOut({ scope: "local" });
   revalidatePath("/absen");
   return res;
 }

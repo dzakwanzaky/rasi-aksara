@@ -6,7 +6,7 @@ import Link from "next/link";
 import { SHIFTS, distanceM, geoErrorText, shiftLabel, type Shift } from "@/lib/absen";
 import { createClient } from "@/lib/supabase/client";
 import { Camera } from "../checklist/Camera";
-import { clockOther, clockSelf, type Fix, type Result } from "./actions";
+import { clockSelf, type Fix, type Result } from "./actions";
 import { Spinner } from "@/components/SubmitButton";
 
 type Place = { lat: number; lng: number; radius: number };
@@ -53,8 +53,6 @@ export function AbsenFlow({ place, open, doneToday, defaultShift, fixedShift, bl
   const [shift, setShift] = useState<Shift>(defaultShift);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<Result>({});
-  const [friend, setFriend] = useState({ username: "", password: "" });
-  const [friendShift, setFriendShift] = useState<Shift>(defaultShift);
   // Clocking in/out = selfie, then GPS check, then upload. GPS starts reading while the camera is open.
   const [shooting, setShooting] = useState<{ label: string; title: string; send: Send } | null>(null);
   const location = useRef<Promise<Fix | Error> | null>(null);
@@ -101,7 +99,6 @@ export function AbsenFlow({ place, open, doneToday, defaultShift, fixedShift, bl
       const res = await job.send(fix, path);
       setMsg(res);
       if (res.ok) {
-        setFriend({ username: "", password: "" });
         router.refresh();
       }
     } catch (e) {
@@ -143,37 +140,6 @@ export function AbsenFlow({ place, open, doneToday, defaultShift, fixedShift, bl
         {msg.error && <p className="error">{msg.error}</p>}
       </div>
 
-      <details className="panel ab-friend">
-        <summary><b>HP bersama?</b> <span className="muted">Absen untuk teman pakai akunnya</span></summary>
-        <p className="help">
-          Teman mengetik username dan password-nya sendiri, lalu selfie. Akun di HP ini tidak ikut keluar.
-        </p>
-        <div className="formgrid">
-          <label className="f">Username
-            <input autoCapitalize="none" autoComplete="off" value={friend.username}
-              onChange={(e) => setFriend({ ...friend, username: e.target.value })} />
-          </label>
-          <label className="f">Password
-            <input type="password" autoComplete="off" value={friend.password}
-              onChange={(e) => setFriend({ ...friend, password: e.target.value })} />
-          </label>
-        </div>
-        {fixedShift
-          ? <p className="muted small" style={{ margin: "10px 0 6px" }}>Shift teman diambil dari jadwalnya hari ini.</p>
-          : <><p className="muted small" style={{ margin: "10px 0 6px" }}>Shift (untuk clock in):</p><ShiftPick value={friendShift} onChange={setFriendShift} /></>}
-        <div className="row" style={{ marginTop: 10 }}>
-          <button className="btn primary" disabled={!!busy}
-            onClick={() => run("fin", `Selfie clock in ${friend.username}`, (fix, photo) =>
-              clockOther("in", friendShift, fix, photo, friend.username, friend.password))}>
-            {busy === "fin" ? <><Spinner />Mengirim…</> : "📷 Clock in teman"}
-          </button>
-          <button className="btn" disabled={!!busy}
-            onClick={() => run("fout", `Selfie clock out ${friend.username}`, (fix, photo) =>
-              clockOther("out", friendShift, fix, photo, friend.username, friend.password))}>
-            {busy === "fout" ? <><Spinner />Mengirim…</> : "📷 Clock out teman"}
-          </button>
-        </div>
-      </details>
 
       {shooting && <Camera selfie title={shooting.title} onShot={afterShot} onClose={() => setShooting(null)} />}
     </>
