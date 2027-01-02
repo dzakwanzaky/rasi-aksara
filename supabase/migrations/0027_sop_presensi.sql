@@ -3,7 +3,7 @@
 --   1. Clock in and clock out each need a selfie taken live in the app (front camera). Photos are private:
 --      only admins can open them (Absen > Rekap absensi).
 --   2. Clock in only on a day the schedule (Jadwal) has you on pagi or malam, from 30 minutes before the shift
---      starts until it ends. Clock out until 60 minutes after the shift ends. A shift swap only works after the
+--      starts until it ends. Clock out until 6 hours after the shift ends (malam: 04.30). A shift swap only works after the
 --      admin changes the schedule. Days with no schedule for anyone (month not uploaded yet) stay open as before.
 
 -- 1. Where the selfies live: <date>/<random>.jpg, and the date folder must be today (WIB).
@@ -94,8 +94,10 @@ begin
     if not absen_photo_ok(new.out_photo) or new.out_photo = old.in_photo then
       raise exception 'Selfie clock out belum terkirim. Foto ulang lalu coba lagi.';
     end if;
-    if old.work_date <> today or now_min > absen_shift_end(old.shift) + 60 then
-      raise exception 'Clock out hanya bisa sampai 60 menit setelah shift selesai. Minta admin mengisi jam keluarmu.';
+    -- Loose on purpose (Zaky 2 Jan 2027: photo sessions, overtime): until 6 hours after the shift ends,
+    -- past midnight for malam (04.30).
+    if now() > ((old.work_date::timestamp + make_interval(mins => absen_shift_end(old.shift) + 360)) at time zone 'Asia/Jakarta') then
+      raise exception 'Clock out hanya bisa sampai 6 jam setelah shift selesai. Minta admin mengisi jam keluarmu.';
     end if;
     new.out_dist_m := distance_m(s.lat, s.lng, new.out_lat, new.out_lng);
     if new.out_dist_m > s.radius_m then
