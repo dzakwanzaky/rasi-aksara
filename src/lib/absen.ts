@@ -14,16 +14,17 @@ export const shiftLabel = (s: string) => SHIFTS.find((x) => x.id === s)?.label ?
 // after the admin changes the schedule. The database (migration 0027) checks the same windows.
 /** Clock in opens this many minutes before the shift starts and stays open until the shift ends (late is recorded). */
 export const BUKA_SEBELUM = 30;
-/** Clock out stays open this many minutes after the shift ends. */
-export const TUTUP_SESUDAH = 60;
+/** Clock out stays open this many minutes after the shift ends (Zaky 2 Jan 2027: loose, for photo sessions and
+ * overtime). Malam can clock out after midnight, until 04.30. */
+export const TUTUP_SESUDAH = 360;
 const START_MIN: Record<Shift, number> = { pagi: 7 * 60, malam: 14 * 60 + 30 };
 const END_MIN: Record<Shift, number> = { pagi: 15 * 60, malam: 22 * 60 + 30 };
-const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}.${String(min % 60).padStart(2, "0")}`;
+const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}.${String(min % 60).padStart(2, "0")}`;
 
 /** When clock in and clock out are allowed for a shift, in minutes after midnight WIB, and as text. */
 export function shiftWindow(s: Shift) {
   const inFrom = START_MIN[s] - BUKA_SEBELUM, inTo = END_MIN[s], outTo = END_MIN[s] + TUTUP_SESUDAH;
-  return { inFrom, inTo, outTo, inText: `${hhmm(inFrom)}–${hhmm(inTo)}`, outText: `sampai ${hhmm(outTo)}` };
+  return { inFrom, inTo, outTo, inText: `${hhmm(inFrom)}–${hhmm(inTo)}`, outText: `sampai ${hhmm(outTo)}${outTo >= 24 * 60 ? " (lewat tengah malam)" : ""}` };
 }
 
 /** Minutes after midnight WIB right now. */
@@ -33,7 +34,11 @@ export const nowMinJakarta = (d = new Date()) => {
   return h * 60 + m;
 };
 
-/** Why a clock in / out is not allowed now, or null when it is. */
+/** Minutes from midnight WIB at the start of `workDate` until now (over 1440 after midnight). */
+export const minSinceDayStart = (workDate: string, d = new Date()) =>
+  Math.floor((d.getTime() - Date.parse(`${workDate}T00:00:00+07:00`)) / 60000);
+
+/** Why a clock in / out is not allowed now, or null when it is. For "out", nowMin counts from the work date's midnight. */
 export function windowProblem(kind: "in" | "out", s: Shift, nowMin: number): string | null {
   const w = shiftWindow(s);
   if (kind === "in") {

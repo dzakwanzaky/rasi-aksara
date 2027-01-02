@@ -7,8 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 import { isAdmin } from "@/lib/admin";
 import { accountLabel } from "@/lib/staff";
 import { todayJakarta } from "@/lib/data";
+import { addDays } from "@/lib/jadwal";
 import { planFor, planProblem } from "@/lib/absen-plan";
-import { jakartaTime, nowMinJakarta, parseCoords, windowProblem, type Shift } from "@/lib/absen";
+import { jakartaTime, minSinceDayStart, nowMinJakarta, parseCoords, windowProblem, type Shift } from "@/lib/absen";
 
 export type Fix = { lat: number; lng: number; accuracy: number };
 export type Result = { ok?: string; error?: string };
@@ -25,13 +26,16 @@ async function clock(supabase: SupabaseClient, kind: "in" | "out", picked: Shift
   if (!user) return { error: "Belum masuk akun." };
   const name = accountLabel(user.email);
   const today = todayJakarta();
-  const { data: open, error: readError } = await supabase.from("attendance").select("id, shift")
-    .eq("user_id", user.id).eq("work_date", today).is("clock_out", null).maybeSingle();
+  // Still clocked in: today's, or last night's malam when clocking out after midnight.
+  const { data: openRows, error: readError } = await supabase.from("attendance").select("id, shift, work_date")
+    .eq("user_id", user.id).gte("work_date", addDays(today, -1)).is("clock_out", null).order("clock_in", { ascending: false });
   if (readError) return { error: friendly(readError.message) };
+  const open = openRows?.[0] ?? null;
+  const openToday = (openRows ?? []).find((r) => r.work_date === today) ?? null;
   const now = nowMinJakarta();
 
   if (kind === "in") {
-    if (open) return { error: `${name} sudah clock in hari ini dan belum clock out.` };
+    if (openToday) return { error: `${name} sudah clock in hari ini dan belum clock out.` };
     const plan = await planFor(supabase, name, today);
     const problem = planProblem(plan, name);
     if (problem) return { error: problem };
@@ -47,7 +51,7 @@ async function clock(supabase: SupabaseClient, kind: "in" | "out", picked: Shift
   }
 
   if (!open) return { error: `${name} belum clock in hari ini.` };
-  const late = windowProblem("out", open.shift as Shift, now);
+  const late = windowProblem("out", open.shift as Shift, minSinceDayStart(open.work_date as string));
   if (late) return { error: late };
   const { error } = await supabase.from("attendance").update({
     out_lat: fix.lat, out_lng: fix.lng, out_accuracy_m: Math.round(fix.accuracy), ...(photo ? { out_photo: photo } : {}),

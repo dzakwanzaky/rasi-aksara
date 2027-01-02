@@ -3,10 +3,10 @@ import { createClient } from "@/lib/supabase/server";
 import { todayJakarta } from "@/lib/data";
 import { dateLabel } from "@/lib/types";
 import { isAdmin } from "@/lib/admin";
-import { SHIFTS, clock, durationLabel, minutesWorked, shiftForHour, shiftWindow, type AttendanceRow } from "@/lib/absen";
+import { SHIFTS, clock, durationLabel, minSinceDayStart, minutesWorked, shiftForHour, shiftWindow, windowProblem, type AttendanceRow } from "@/lib/absen";
 import { planFor, planProblem } from "@/lib/absen-plan";
 import { BONUS_MAKS_TELAT, SOP_MULAI, SP1_TELAT_BERAT, TELAT_BERAT, TELAT_TOLERANSI, presensi } from "@/lib/evaluasi";
-import type { ScheduleRow } from "@/lib/jadwal";
+import { addDays, type ScheduleRow } from "@/lib/jadwal";
 import { AbsenFlow } from "./AbsenFlow";
 import { accountLabel } from "@/lib/staff";
 import { jadwalInfo } from "@/lib/jadwal";
@@ -42,7 +42,11 @@ export default async function Absen() {
 
   const list = (rows ?? []) as (AttendanceRow & { user_id: string })[];
   const mine = list.filter((r) => r.user_id === user?.id);
-  const open = mine.find((r) => !r.clock_out) ?? null;
+  // Last night's malam still open after midnight (clock out allowed until 04.30) also shows the Clock out button.
+  const { data: lastNight } = await supabase.from("attendance").select("id, username, work_date, shift, clock_in, clock_out, in_dist_m, out_dist_m, koreksi")
+    .eq("user_id", user?.id ?? "").eq("work_date", addDays(today, -1)).eq("shift", "malam").is("clock_out", null).limit(1);
+  const lateOpen = (lastNight ?? []).find((r) => !windowProblem("out", "malam", minSinceDayStart(r.work_date as string))) as AttendanceRow | undefined;
+  const open = mine.find((r) => !r.clock_out) ?? lateOpen ?? null;
   // Today's shift from the schedule (0018). Clock in/out follows it (SOP presensi, 31 Des 2026).
   const me = accountLabel(user?.email);
   const plan = await planFor(supabase, me, today);
